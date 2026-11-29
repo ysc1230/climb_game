@@ -354,6 +354,9 @@ func _try_slot_swap(limb: StringName) -> bool:
 	var key := GripCheck.aimed_slot(route.slots, l.req)
 	if key.is_empty() or not route.slots[key].allowed.has(limb):
 		return false
+	# 합손 홀드·정상은 바꿔 잡지 않는다: 빈 자리에 못 닿아 후보가 없을 때 먼저 잡은 손을 떼던 문제(2026-11-29 사용자 "탑에 합손하는데 … 잡고있던 손이 떨어져")
+	if PoseSolver.is_hand(limb) and (route.goal_slots.has(key) or bool(route.slots[key].get("hand_area", {}).get("matchable", false))):
+		return false
 	var occ: StringName = &""
 	for o in limbs:
 		if o != limb and PoseSolver.is_hand(o) == PoseSolver.is_hand(limb) and limbs[o].state in ["Attached", "Armed"] and limbs[o].key == key:

@@ -143,3 +143,20 @@ func test_slot_swap_frees_occupant() -> void:
 	for i in 60:
 		d.tick()
 	runner.check(d.s.falls == 0, "떨어지지 않음")
+
+
+## 탑 합손(2026-11-29 사용자 "탑에 합손하는데 한 손이 있다는 이유로 한번씩 잡고있던 손이 떨어져"):
+## 두 번째 손이 빈 자리에 못 닿아 놓쳐도 먼저 잡은 손은 그대로(바꿔 잡기로 떼지 않음).
+func test_top_match_miss_keeps_first_hand() -> void:
+	var r := RouteDef.load_json(ContentIndex.route_path("G_V0_11"))
+	var n := r.intended_moves.size()
+	var s: ClimbSession = SessionBot.run(r, r.intended_moves.slice(0, n - 1), {}, null, Callable(), true).session
+	runner.check(s.limbs[&"RH"].key == r.goal_slots[0] and s.limbs[&"RH"].state == "Attached", "오른손이 탑을 잡음")
+	var aim: Vector2 = (s.limbs[&"RH"].grab as Vector2) + Vector2(-0.1, 0)
+	s.apply_input([{"type": "detach", "limb": &"LH"}])
+	for i in 150:
+		s.apply_input([{"type": "move", "limb": &"LH", "delta": (aim - (s.limbs[&"LH"].req as Vector2)).limit_length(2.5 * Tuning.DT)}])
+		s.step()
+	s.apply_input([{"type": "release", "limb": &"LH", "speed": 0.0}])
+	s.step()
+	runner.check(s.limbs[&"RH"].state == "Attached" and s.limbs[&"RH"].key == r.goal_slots[0], "먼저 잡은 오른손은 탑에 그대로(%s)" % s.limbs[&"RH"].state)

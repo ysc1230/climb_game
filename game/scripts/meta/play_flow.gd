@@ -192,6 +192,8 @@ func set_display(key: String, on: bool) -> void:
 ## 몸 옮기기 설정 하나를 바꾸고 저장한다(설정 탭, 작업 2).
 func set_control(key: String, value: Variant) -> void:
 	progress.set_control(key, value)
+	if key.begins_with("vol_"):
+		SoundBus.apply(progress)
 	SaveStore.save(progress, save_path)
 
 

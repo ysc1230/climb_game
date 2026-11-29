@@ -31,7 +31,8 @@ var display := {}
 ## tilt_sens 1~10, tilt_dead 반응 시작 각도 0~20°, tilt_with_drag 기울이기 중에도 가운데 끌기. 키가 없으면 CONTROL_DEFAULTS.
 ## 기본 민감도 5·각도 10°(2026-11-20 사용자).
 ## 벽 기울기는 설정이 아니라 등급이 정한다(2026-11-22 사용자, GradeInfo.wall_deg).
-const CONTROL_DEFAULTS := {"body": "drag", "tilt_sens": 5, "tilt_dead": 10.0, "tilt_with_drag": true}
+## vol_master·vol_music·vol_sfx 소리 크기 0~10(SoundBus, 2026-11-29).
+const CONTROL_DEFAULTS := {"body": "drag", "tilt_sens": 5, "tilt_dead": 10.0, "tilt_with_drag": true, "vol_master": 10, "vol_music": 10, "vol_sfx": 10}
 const TILT_SENS_MAX := 10
 const TILT_DEAD_MAX := 20.0
 var control := {}
@@ -103,6 +104,8 @@ func set_control(key: String, value: Variant) -> void:
 			control[key] = clampf(float(value), 0.0, TILT_DEAD_MAX)
 		"tilt_with_drag":
 			control[key] = bool(value)
+		"vol_master", "vol_music", "vol_sfx":
+			control[key] = clampi(int(value), 0, SoundBus.MAX)
 
 
 ## 화면 표시가 켜져 있는가(설정 탭).

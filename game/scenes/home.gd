@@ -1197,7 +1197,26 @@ func _draw_settings(size: Vector2) -> void:
 		draw_multiline_string(font, Vector2(x, y + 62 * k), row[2], HORIZONTAL_ALIGNMENT_LEFT, w - 170 * k, int(17 * k), 3, DIM)
 		_button(Rect2(Vector2(x + w - 140 * k, y + 14 * k), Vector2(140, 52) * k), "켜짐" if on else "꺼짐", "display", row[0], 22, on)
 		y += 108 * k
-	_draw_control_settings(Vector2(size.x * 0.5 + 40 * k, 150 * k), size.x * 0.5 - 140 * k)
+	var y2 := _draw_sound_settings(Vector2(size.x * 0.5 + 40 * k, 150 * k), size.x * 0.5 - 140 * k)
+	_draw_control_settings(Vector2(size.x * 0.5 + 40 * k, y2 + 40 * k), size.x * 0.5 - 140 * k)
+
+
+## 소리 크기(2026-11-29 사용자): 마스터·배경음·효과음 0~10(SoundBus). 반환: 칸 아래 y.
+func _draw_sound_settings(at: Vector2, w: float) -> float:
+	var p: Progress = game.progress
+	var x := at.x
+	var y := at.y
+	draw_string(font_b, Vector2(x, y), "소리", HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * k), CHALK)
+	y += 6 * k
+	for row in [["전체", "vol_master"], ["배경음", "vol_music"], ["효과음", "vol_sfx"]]:
+		var v := int(p.control_get(row[1]))
+		draw_string(font, Vector2(x, y + 40 * k), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * k), Color.WHITE)
+		var bx := x + w - 250 * k
+		_button(Rect2(Vector2(bx, y + 4 * k), Vector2(64, 56) * k), "−", "control", "%s=%d" % [row[1], v - 1], 28)
+		draw_string(font, Vector2(bx + 64 * k, y + 42 * k), "끔" if v == 0 else "%d / %d" % [v, SoundBus.MAX], HORIZONTAL_ALIGNMENT_CENTER, 122 * k, int(26 * k), CREAM)
+		_button(Rect2(Vector2(bx + 186 * k, y + 4 * k), Vector2(64, 56) * k), "+", "control", "%s=%d" % [row[1], v + 1], 28)
+		y += 66 * k
+	return y
 
 
 ## 몸 옮기기(작업 2): 가운데 끌기 / 휴대폰 기울이기. 기울이기일 때만 민감도·반응 시작 각도·함께 쓰기.
