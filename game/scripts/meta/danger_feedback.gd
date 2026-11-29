@@ -202,7 +202,7 @@ func rescue_release(not_attached: Dictionary) -> Dictionary:
 	return best
 
 
-## 위험 종류별 큰 글자와 짧은 이유.
+## 위험 종류별 큰 글자(한마디). 플레이 중 문구는 이것과 "힘 빠짐!"뿐이다(2026-11-29).
 static func shout(k: StringName) -> String:
 	match k:
 		&"GRACE":
@@ -210,22 +210,6 @@ static func shout(k: StringName) -> String:
 		&"BARN_DOOR":
 			return "버텨!"
 	return "균형!"
-
-
-static func reason_short(k: StringName) -> String:
-	match k:
-		&"GRACE":
-			return "손을 잡으세요"
-		&"BARN_DOOR":
-			return "반대쪽 발로 버티세요"
-	return "몸을 손발 안쪽으로"
-
-
-## 주의 단계 패드 글자.
-static func caution_text(k: StringName) -> String:
-	if k == &"DROP":
-		return "떼면 바로 떨어져요"
-	return "떼면 떨어져요" if k == &"GRACE" else "떼면 위험해요"
 
 
 ## 떨어진 뒤 원인 한 줄. reason: "NO_SUPPORT"/"BALANCE_LOST".

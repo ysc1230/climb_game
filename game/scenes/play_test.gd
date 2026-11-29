@@ -39,9 +39,6 @@ const HUD_BOTTOM_DETAIL := 156.0
 var detail_mode := false          # 상세 정보 모드(지지·손 하중·무브 상시 표시). 위쪽 [i] 버튼
 var _stam_prev := {}              # 손 → 직전 틱 팔 힘(회복 중 표시)
 var _stam_up := {}                # 손 → 회복 중인가
-var _notice := ""                 # 동작이 바뀌었을 때·부담 큼일 때 위쪽 띠 아래 잠깐 보이는 문구
-var _notice_left := 0.0
-var _last_move := ""
 var message := ""
 var message_ticks := 0
 var cam_y := 1.9
@@ -146,8 +143,8 @@ func _ready() -> void:
 	beginner = level == "beginner"
 	ClimbRules.apply_level(session.rules, level)
 	_build_feedback()
-	if route.wall_deg > 0.0:
-		_flash(CAM_HINT, 300)  # 기운 벽: 두 손가락 시점 안내(실험 앱)
+	if route.wall_deg > 0.0 and tutorial != null:
+		_flash(CAM_HINT, 300)  # 기운 벽: 두 손가락 시점 안내(실험 앱). 일반 문제는 문구 없음(2026-11-29)
 	_start_tutorial()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -565,7 +562,7 @@ func _danger_tick(real_dt: float, stepped: bool) -> void:
 		_grip_label.left = float(_grip_label.left) - real_dt
 		if _grip_label.left <= 0.0:
 			_grip_label = {}
-	if not _tips_pending.is_empty() and not danger.danger and message_ticks <= 0 and not session.falling:
+	if tutorial != null and not _tips_pending.is_empty() and not danger.danger and message_ticks <= 0 and not session.falling:
 		_flash(TIPS[_tips_pending.pop_front()], 210)
 	if stepped and ph == ClimbRules.Phase.STABLE and not session.falling and not session.is_dragging():
 		_safe_pose = session.current_pose()
@@ -880,26 +877,7 @@ func _hud_bottom() -> float:
 	return HUD_BOTTOM_DETAIL if detail_mode else HUD_BOTTOM
 
 
-## 일반 플레이(상세 정보 모드가 아닐 때): 부담 큼이면 그동안, 무브가 바뀌면 1.5초 위쪽 띠 아래 가운데에 작은 문구(기획 §6).
-## 균형 회복 중·지지 없음은 캐릭터 주변 위험 경고가 맡는다.
-func _draw_notice(size: Vector2, ph: int) -> void:
-	var text := ""
-	var col := UI_CHALK
-	if ph == ClimbRules.Phase.STRAINED:
-		text = "손 부담 큼"
-		col = Color("f2c14e")
-	elif _notice_left > 0.0:
-		text = _notice
-	if text == "":
-		return
-	var fs := int(27 * ui_k)
-	var w := font_b.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 48 * ui_k
-	var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, (HUD_BOTTOM + 6.0) * ui_k), Vector2(w, 50 * ui_k))
-	hud.panel(self, r, ui_k, Color(UI_NIGHT, 0.82), Color(UI_CHALK, 0.24), 25.0)
-	draw_string(font_b, Vector2(r.position.x, r.position.y + 35 * ui_k), text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
-
-
-## 팔 힘 추세(회복 중 표시)와 무브 변경 문구를 한 틱 진행한다.
+## 팔 힘 추세(회복 중 표시)를 한 틱 진행한다.
 func _hud_tick(real_dt: float) -> void:
 	for hand in [PoseSolver.LH, PoseSolver.RH]:
 		var v: float = session.rules.stamina[hand]
@@ -915,17 +893,13 @@ func _hud_tick(real_dt: float) -> void:
 				_play("grip_low")
 			else:
 				_vibrate(30)
-	_notice_left = maxf(0.0, _notice_left - real_dt)
-	var mv: String = session.rules.moves.korean()
-	if mv != _last_move:
-		if _last_move != "" and session.rules.moves.label != MoveClassifier.REST:
-			_notice = "무브: " + mv
-			_notice_left = 1.5
-		_last_move = mv
 
 
 ## 세션이 쌓은 안내 문구를 화면 문구로 옮기고 비운다.
 func _take_messages() -> void:
+	if tutorial == null:  # 일반 문제는 안내 문구 없음: 떨어지기 직전 한마디만(2026-11-29 사용자 "문구는 그냥 다 없애고 … 필수적일때만 한마디만")
+		session.messages.clear()
+		return
 	for m in session.messages:
 		if m == "몸을 발 위로 옮기세요":
 			continue  # 위험 경고(DangerFeedback)가 대신 알린다
@@ -1358,8 +1332,6 @@ func _draw_hud(size: Vector2) -> void:
 	_draw_ghosts()
 	_draw_grip_warnings()
 	_draw_preview_labels()
-	if not detail_mode and not paused and warnings:
-		_draw_notice(size, ph)
 	var y := size.y - 20 * ui_k
 	if tutorial == null and game != null and game.progress.display_on("dev_info"):  # 폰에서 프레임을 보려고(2026-11-26 최적화 점검)
 		draw_string(font, Vector2(size.x * 0.25, y), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * ui_k), Color(1, 1, 1, 0.8))
@@ -1476,12 +1448,7 @@ func _draw_balance() -> void:
 	draw_circle(c, 4 * ui_k, BAL_INK)
 	if not _shows("balance_hint") or danger.danger or route_preview != null:
 		return  # 위험 경고가 뜨면 안내 문구는 숨긴다(경고 문구와 겹치지 않게). 시작 루트 읽기 중에도(안내 카드와 겹침)
-	var txt := ""
-	if feet.is_empty():
-		txt = "발을 디디세요"
-	elif feet.size() == 1:
-		txt = "두 발로 디디세요"
-	elif v.state == "strain":
+	if feet.size() == 2 and v.state == "strain":  # 몸 옮길 쪽 화살표만(문구 없음, 2026-11-29)
 		var mid: float = (float(feet[0].pos.x) + float(feet[1].pos.x)) * 0.5
 		if absf(com.x - mid) > 0.06:
 			var from := b + Vector2(0, -18 * ui_k)
@@ -1490,11 +1457,6 @@ func _draw_balance() -> void:
 			draw_line(from, to, BAL_INK, 7 * ui_k)
 			draw_line(from, to, col, 4 * ui_k)
 			draw_colored_polygon(PackedVector2Array([to + d * 13 * ui_k, to - d * 3 * ui_k + d.orthogonal() * 10 * ui_k, to - d * 3 * ui_k - d.orthogonal() * 10 * ui_k]), col)
-			txt = "가운데를 끌어 몸을 두 발 위로"
-		else:
-			txt = "발을 몸 아래로"
-	if txt != "":
-		_outlined(b + Vector2(-260 * ui_k, 56 * ui_k), txt, 28, 520 * ui_k, Color(UI_CHALK, 0.97), Color(0, 0, 0, 0.75), true)
 
 
 ## 월드 점 p에서 r(m) 안에 홀드가 있는가(균형 표시가 홀드를 가리지 않게).
@@ -1571,8 +1533,6 @@ func _draw_danger(size: Vector2) -> void:
 		# 남은 마지막 손(DROP)은 큰 빨간 느낌표(2026-11-20 사용자)
 		var drop: bool = danger.caution[limb] == &"DROP"
 		_draw_bang(p.center + Vector2(p.radius * 0.72, -p.radius * 0.72), (32.0 if drop else 22.0) * ui_k, cc)
-		var txt := "떼면 바로 떨어져요" if fast else DangerFeedback.caution_text(danger.caution[limb])
-		_outlined(_pad_label_pos(p), txt, 28, 360 * ui_k, cc.lightened(0.25), Color(0, 0, 0, 0.75), true)
 	if not danger.caution.is_empty() and not danger.danger:
 		var red := danger.caution.values().has(&"DROP")
 		_draw_bang(Vector2(head.x, maxf(head.y - 20 * ui_k, top)), (34.0 if red else 26.0) * ui_k, Color(1.0, 0.25, 0.18) if red else Color(1.0, 0.8, 0.2))
@@ -1594,10 +1554,6 @@ func _draw_danger(size: Vector2) -> void:
 	var pop := 1.0 + 0.6 * exp(-danger.danger_time * 10.0)
 	var y := maxf(head.y - 40 * ui_k, top + 30 * ui_k)
 	_outlined(Vector2(head.x - 300 * ui_k, y), DangerFeedback.shout(danger.kind), int(76 * pop), 600 * ui_k, Color(1, 0.95, 0.9), Color(0.55, 0.05, 0.02))
-	var sub := DangerFeedback.reason_short(danger.kind)
-	if beginner and danger.ticks_left >= 0:
-		sub += " · %.1f초" % (danger.ticks_left * Tuning.DT)
-	_outlined(Vector2(head.x - 300 * ui_k, y + 48 * ui_k), sub, 30, 600 * ui_k, Color(1, 0.9, 0.8), Color(0, 0, 0, 0.75), true)
 	if beginner:
 		_draw_rescue_hint(t)
 
@@ -1639,11 +1595,9 @@ func _draw_rescue_hint(t: float) -> void:
 		var hr := maxf(_screen_r(session.body.pos, 0.16), 26 * ui_k)
 		draw_circle(hp, hr, Color(col, 0.20 + 0.25 * blink))
 		draw_arc(hp, hr * (1.0 + 0.25 * blink), 0, TAU, 40, Color(col, 0.95), 6 * ui_k, true)
-		_outlined(Vector2(hp.x - 120 * ui_k, hp.y - hr - 16 * ui_k), "다시 잡기", 28, 240 * ui_k, Color.WHITE, Color(0, 0, 0, 0.75), true)
 		if router.pads.has(limb):
 			var p: Dictionary = router.pads[limb]
 			draw_arc(p.center, p.radius + 8 * ui_k, 0, TAU, 48, Color(col, 0.5 + 0.5 * blink), 9 * ui_k)
-			_outlined(_pad_label_pos(p), "이 패드로 다시 잡아요", 28, 360 * ui_k, Color.WHITE, Color(0, 0, 0, 0.75), true)
 	if danger.kind != &"GRACE":
 		var body: Vector2 = session.body.pos
 		var cx := session.rules.support_center_x(body, session.body.angle, session.attached(), session.body.yaw)
@@ -1659,7 +1613,6 @@ func _draw_rescue_hint(t: float) -> void:
 			draw_line(a, b, col, 9 * ui_k)
 			var n := Vector2(-dir.y, dir.x)
 			draw_colored_polygon(PackedVector2Array([b + dir * 26 * ui_k, b + n * 20 * ui_k, b - n * 20 * ui_k]), col)
-			_outlined(Vector2((a.x + b.x) * 0.5 - 150 * ui_k, a.y + 50 * ui_k), "몸을 이쪽으로", 28, 300 * ui_k, Color.WHITE, Color(0, 0, 0, 0.75), true)
 
 
 ## 위험 게이지(캐릭터 둘레 고리) 중심·반지름(화면 px).
@@ -1683,7 +1636,7 @@ func _draw_rescue_button(_size: Vector2) -> void:
 	var w := 340.0 * ui_k
 	var pill := Rect2(Vector2(c.x - w * 0.5, y - 36 * ui_k), Vector2(w, 54 * ui_k))
 	hud.panel(self, pill, ui_k, Color(UI_SHOE, 0.97), Color(1, 1, 1, 0.0), 27.0)
-	draw_string(font_b, Vector2(pill.position.x, pill.position.y + 37 * ui_k), "눌러서 자동 도움 %d/%d" % [rescue_left, RESCUE_PER_ATTEMPT], HORIZONTAL_ALIGNMENT_CENTER, w, int(26 * ui_k), UI_NIGHT)
+	draw_string(font_b, Vector2(pill.position.x, pill.position.y + 37 * ui_k), "도움 %d" % rescue_left, HORIZONTAL_ALIGNMENT_CENTER, w, int(26 * ui_k), UI_NIGHT)
 	draw_arc(c, r + 10 * ui_k, 0, TAU, 64, Color(1, 0.9, 0.6, 0.35 + 0.4 * blink), 4 * ui_k, true)
 	overlay.add_buttons([{"rect": Rect2(c - Vector2(r, r), Vector2(r, r) * 2), "circle": [c, r + 16 * ui_k], "action": "rescue"}])
 
@@ -2224,8 +2177,7 @@ func _draw_grip_warnings() -> void:
 		draw_circle(c, r, Color(col, 0.18 + 0.25 * on))
 		draw_arc(c, r, 0, TAU, 32, Color(col, 0.55 + 0.4 * on), 3.0 * ui_k)
 		if lv == GripWarning.DANGER:
-			var t := "%s %d%%" % ["왼손" if hand == PoseSolver.LH else "오른손", roundi(float(session.rules.stamina[hand]))]
-			_outlined(c + Vector2(-100 * ui_k, -r - 10 * ui_k), t, 26, 200 * ui_k, col, Color(0, 0, 0, 0.8), true)
+			_outlined(c + Vector2(-100 * ui_k, -r - 10 * ui_k), "힘 빠짐!", 26, 200 * ui_k, col, Color(0, 0, 0, 0.8), true)  # 한마디(2026-11-29)
 
 
 ## 이번 틱에 새로 생긴 잡기·헛놓기 사건으로 소리·진동·가루(GrabFeel, docs/superpowers/specs/2026-11-19-1-feel-design.md §1.4).
