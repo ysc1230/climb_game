@@ -91,6 +91,15 @@ CFGS = {
              "tris": 24000, "tex_size": 2048,
              # 피부 채도: Tripo 텍스처 (0.984, 0.667, 0.404)가 그림 (0.975, 0.71, 0.53)보다 진해 ×0.78(색상은 같음)
              "saturation": 0.78},
+    # CH01(2026-11-29 사용자 "캐릭터는 교체안할거야 추가를해봐"): 사용자가 올린 리깅된 기본 몸 + 짧은 머리(art_source/character/ch01,
+    # prep_ch01.py가 뼈대를 떼고 재질 다섯을 그림 한 장으로 구워 Tripo 원본 꼴로 만든다). 원래 뼈가 게임 몸과 같아 기준점은 뼈에서 잼.
+    "ch01": {"src": "art_source/character/ch01/ch01_src.glb", "out": "game/art/characters/climber_ch01.glb",
+             "mesh": "P_body_ch01", "tex": "climber_ch01_color",
+             "landmarks": {"shoulder": 0.8091, "ankle": 0.0535, "knee": 0.2860, "tip": 0.5654, "crotch": 0.4822,
+                           "wrist": 0.4737, "knuckle": 0.5260, "elbow": 0.3051, "armpit": 0.7873},
+             "finger_len": 0.068,
+             "crotch_lift": 0.0,
+             "tris": 24000, "tex_size": 2048},
 }
 # 남성 기본 착장(2026-11-23, docs/56): 대머리 v2 몸 + 머리카락·흰 티·청바지·암벽화·초크백(build_outfit). 몸 메시는 덮인 곳을 지운 P_body_male.
 CFGS["male_base"] = dict(CFGS["bald"], out="game/art/characters/climber_male_base.glb", mesh="P_body_male", tex="climber_male_color",

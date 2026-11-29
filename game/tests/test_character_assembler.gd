@@ -14,7 +14,7 @@ const TRI_BUDGET := 25000
 const SPEC := {"pelvis": Vector2(0, 0), "spine": Vector2(0, 0.16), "chest": Vector2(0, 0.37), "neck": Vector2(0, 0.49), "head": Vector2(0, 0.56),
 	"upperarm_R": Vector2(0.175, 0.49), "forearm_R": Vector2(0.525, 0.49), "hand_R": Vector2(0.905, 0.49),
 	"upperarm_L": Vector2(-0.175, 0.49), "hand_L": Vector2(-0.905, 0.49), "thigh_R": Vector2(0.095, 0), "shin_R": Vector2(0.095, -0.41), "foot_R": Vector2(0.095, -0.81)}
-const MODELS := {"male": ["res://art/characters/climber_male_base.glb", "P_body_male"], "dummy": ["res://art/characters/climber_dummy.glb", "P_body_dummy"], "female": ["res://art/characters/climber_female.glb", "P_body_female"], "bald": ["res://art/characters/climber_bald.glb", "P_body_bald"]}
+const MODELS := {"male": ["res://art/characters/climber_male_base.glb", "P_body_male"], "dummy": ["res://art/characters/climber_dummy.glb", "P_body_dummy"], "female": ["res://art/characters/climber_female.glb", "P_body_female"], "bald": ["res://art/characters/climber_bald.glb", "P_body_bald"], "ch01": ["res://art/characters/climber_ch01.glb", "P_body_ch01"]}
 
 ## 남성 기본 착장(2026-11-23, docs/56).
 const MALE_LOOK := {"body": "male", "hair": "hair_bowl", "top": "top_white_tee", "bottom": "pants_jeans", "chalk": "chalk_gray", "shoes": "shoes_velcro"}
@@ -44,7 +44,7 @@ func _fake() -> CharacterAssembler:
 
 func test_catalog_matches_model() -> void:
 	var asm := CharacterAssembler.load_catalog()
-	runner.check(asm.bodies().map(func(b): return b.id) == ["male", "female", "bald", "dummy"], "남성·여성·대머리·더미")
+	runner.check(asm.bodies().map(func(b): return b.id) == ["male", "female", "bald", "ch01", "dummy"], "남성·여성·대머리·짧은 머리·더미")
 	runner.check(asm.data.get("slots", []).map(func(x): return x.id) == ["hair", "top", "bottom", "chalk", "shoes"], "슬롯: 헤어·상의·하의·초크백·암벽화(2026-11-23 남성 착장)")
 	runner.check(asm.model_path() == MODELS.male[0], "기본 모델은 남성")
 	for body in MODELS:
@@ -143,7 +143,7 @@ func test_apply_shows_body() -> void:
 		m.free()
 	runner.check(asm.normalize({"hair": "crop"}) == MALE_LOOK, "기본 몸은 남성, 모르는 값은 남성 기본 착장")
 	runner.check(asm.normalize({"body": "bald"}) == {"body": "bald", "hair": "", "top": "base", "bottom": "base", "chalk": "", "shoes": "base"}, "대머리: 옷은 기본, 파츠 없는 슬롯은 빈 값")
-	runner.check(asm.cycle({"body": "male"}, "body", 1) == "female" and asm.cycle({"body": "female"}, "body", 1) == "bald" and asm.cycle({"body": "bald"}, "body", 1) == "dummy" and asm.cycle({"body": "dummy"}, "body", 1) == "male", "몸 바꾸기")
+	runner.check(asm.cycle({"body": "male"}, "body", 1) == "female" and asm.cycle({"body": "female"}, "body", 1) == "bald" and asm.cycle({"body": "bald"}, "body", 1) == "ch01" and asm.cycle({"body": "ch01"}, "body", 1) == "dummy" and asm.cycle({"body": "dummy"}, "body", 1) == "male", "몸 바꾸기")
 	runner.check(asm.model_path("dummy") == MODELS.dummy[0] and asm.model_path("nope") == MODELS.male[0], "몸마다 모델, 모르는 몸은 기본")
 
 
