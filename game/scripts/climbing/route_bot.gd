@@ -140,6 +140,7 @@ func _on_platform() -> bool:
 
 
 func _tick() -> bool:
+	Terrain.current = route.terrain  # 벽 각도처럼 매번(세션과 같음)
 	ClimbRules.wall_deg = route.body_angle_at(body.pos)  # 꺾이는 벽(docs/57)은 골반 높이(가슴이 누운 벽이면 그쪽)의 각도
 	ticks += 1
 	var outcome := rules.tick(body, attached, endpoints, _on_platform(), moving, intents, hints)

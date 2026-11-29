@@ -74,6 +74,8 @@ def build(r):
         d["wall_sections"] = [{"from_y": float(y), "deg": float(a)} for y, a in r["walls"]]
     if "style" in r:
         d["wall_style"] = r["style"]
+    if "terrain" in r:  # 자연 암벽 지형(2026-11-29): (x, y, rx, ry, d), id는 T01부터
+        d["terrain"] = [{"id": "T%02d" % (i + 1), "x": t[0], "y": t[1], "rx": t[2], "ry": t[3], "d": t[4]} for i, t in enumerate(r["terrain"])]
     if "gates" in r:
         d["score_gates"] = [{"slot": slot_of[s], "technique": t} for s, t in r["gates"]]
     path = os.path.join(ROOT, rid + ".json")

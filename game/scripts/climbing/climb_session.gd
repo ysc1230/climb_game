@@ -512,6 +512,7 @@ func grab(limb: StringName, key: String, point: Vector2, contact: ContactInfo) -
 ## 고정 틱 1회. 반환: "" / "fall:<이유>" / "clear" / "unresolved" / "respawn"(추락 연출이 끝나 다시 시작).
 func step() -> String:
 	# 세션 여럿을 번갈아 돌려도(테스트·고스트) 이 문제의 벽 각도. 꺾이는 벽(docs/57)은 골반 높이의 각도
+	Terrain.current = route.terrain  # 벽 각도처럼 틱마다(다른 문제 세션이 중간에 열려도 이 문제의 지형으로, 2026-11-29 최종 검토)
 	ClimbRules.wall_deg = route.body_angle_at(body.pos)
 	if halted != &"":
 		return ""

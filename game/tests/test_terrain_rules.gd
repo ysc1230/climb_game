@@ -82,3 +82,17 @@ func test_hold_in_front_of_body_valid() -> void:
 	runner.check(PoseSolver.can_reach(PELVIS, 0.0, PoseSolver.RH, p), "닿음")
 	runner.check(not is_nan(PoseSolver.body_depth(PELVIS, 0.0, {PoseSolver.RH: p})), "잡은 자세가 성립(몸 깊이 있음)")
 	Terrain.current = []
+
+
+## 다른 문제의 세션이 중간에 열려도(시범·길 찾기 등), 지형 문제 세션이 한 틱 진행하면 판정은 다시 그 문제의 지형을 쓴다
+## (벽 각도처럼 틱마다 정함, 최종 검토 2026-11-29).
+func test_current_follows_stepping_session() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
+	d.terrain = [{"id": "T01", "x": 0.8, "y": 3.0, "rx": 0.3, "ry": 0.3, "d": 0.15}]
+	var a := ClimbSession.new(RouteDef.from_dict(d))
+	d.erase("terrain")
+	ClimbSession.new(RouteDef.from_dict(d))
+	runner.check(Terrain.current.is_empty(), "평평한 문제 세션이 열리면 비었다")
+	a.step()
+	runner.check(Terrain.current.size() == 1, "지형 문제 세션이 진행하면 다시 그 지형")
+	Terrain.current = []
