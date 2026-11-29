@@ -19,6 +19,8 @@ var wall_deg := 0.0      # 벽 기울기(도, 0 수직, + 오버행). 실험(exp
 var wall_sections: Array = []
 ## 볼륨(2026-11-28, Volumes): [{id, shape, x, y, size, rot}]. 모서리 칸은 holds에 들어 있다(hold_type volume). 표현·몸 깊이가 쓴다.
 var volumes: Array = []
+## 자연 암벽 지형 [Terrain.make 사전](2026-11-29): 벽면 깊이 d(x, y). 판정·화면이 따른다.
+var terrain: Array = []
 ## 구간 경계 ±이 거리(m) 안에서 각도를 부드럽게 바꾼다(힘 계산·벽 모양이 갑자기 꺾이지 않게).
 const WALL_BLEND := 0.15
 ## 벽 꾸밈(표현만, 2026-11-25): "gym" 실내 암장(기본) / "rock" 자연 암벽.
@@ -112,6 +114,9 @@ func _read(d: Dictionary) -> void:
 	for v in d.get("volumes", []):
 		if v is Dictionary:
 			volumes.append(Volumes.make(str(v.get("id", "")), str(v.get("shape", "box")), float(v.get("x", 0.0)), float(v.get("y", 1.0)), str(v.get("size", "M")), int(v.get("rot", 0))))
+	for t in d.get("terrain", []):
+		if t is Dictionary:
+			terrain.append(Terrain.make(str(t.get("id", "")), float(t.get("x", 0.0)), float(t.get("y", 1.0)), float(t.get("rx", 0.6)), float(t.get("ry", 0.6)), float(t.get("d", 0.0))))
 	name_ko = str(d.get("name_ko", ""))
 	for t in d.get("required_techniques", []):
 		required_techniques.append(StringName(t))
@@ -187,6 +192,8 @@ func _read_slot(s: Dictionary, allowed: Array[StringName]) -> Dictionary:
 
 
 func _validate() -> void:
+	for e in Terrain.errors(terrain):
+		errors.append("지형: " + e)
 	for limb in PoseSolver.LIMBS:
 		if not start_slots.has(limb):
 			errors.append("시작 자세에 %s 슬롯 없음" % limb)
