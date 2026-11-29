@@ -39,6 +39,8 @@ var start := {&"LH": "", &"RH": "", &"LF": "", &"RF": ""}  # limb → 홀드 id
 var walls: Array = [{"from_y": 0, "deg": 0}]
 ## 볼륨 [Volumes.make 사전](2026-11-28): 면에 놓은 홀드는 그 면에 붙고, 모서리는 잡고 딛는 칸이 된다.
 var volumes: Array = []
+## 자연 암벽 지형 [Terrain.make 사전](2026-11-29): 튀어나옴(d +)·들어감(d −), 반지름 rx = ry.
+var terrain: Array = []
 var top_edge := ""                # 탑이 볼륨 모서리면 그 id("V05/edge_t"), 아니면 ""(탑 홀드)
 var _next := 1
 var _undo: Array = []
@@ -324,7 +326,7 @@ func _push() -> void:
 
 
 func _state() -> Dictionary:
-	return {"holds": holds.duplicate(true), "start": start.duplicate(), "next": _next, "walls": walls.duplicate(true), "volumes": volumes.duplicate(true), "top_edge": top_edge}
+	return {"holds": holds.duplicate(true), "start": start.duplicate(), "next": _next, "walls": walls.duplicate(true), "volumes": volumes.duplicate(true), "terrain": terrain.duplicate(true), "top_edge": top_edge}
 
 
 func _load_state(s: Dictionary) -> void:
@@ -333,7 +335,58 @@ func _load_state(s: Dictionary) -> void:
 	_next = s.next
 	walls = s.walls
 	volumes = s.get("volumes", [])
+	terrain = s.get("terrain", [])
 	top_edge = s.get("top_edge", "")
+
+
+# ---------- 지형(2026-11-29) ----------
+
+func terrain_item(id: String) -> Dictionary:
+	for t in terrain:
+		if t.id == id:
+			return t
+	return {}
+
+
+## 지형을 (x, y)에 놓는다. kind "bump"(튀어나옴) | "dent"(들어감), 크기 Terrain.SIZES. 반환: id, 못 놓으면 "".
+func place_terrain(kind: String, x: float, y: float, size := "M") -> String:
+	if terrain.size() >= Terrain.MAX or not Terrain.SIZES.has(size):
+		return ""
+	_push()
+	var z: Array = Terrain.SIZES[size]
+	var t := Terrain.make("T%02d" % _next, _sx(x), _sy(y), z[0], z[0], z[2] if kind == "dent" else z[1])
+	_next += 1
+	terrain.append(t)
+	return t.id
+
+
+func move_terrain(id: String, x: float, y: float) -> void:
+	var t := terrain_item(id)
+	if t.is_empty():
+		return
+	_push()
+	t.x = _sx(x)
+	t.y = _sy(y)
+
+
+func remove_terrain(id: String) -> void:
+	var t := terrain_item(id)
+	if t.is_empty():
+		return
+	_push()
+	terrain.erase(t)
+
+
+## 벽 좌표 p를 덮는 지형 중 깊이(절댓값)가 가장 큰 것의 id, 없으면 "".
+func terrain_at(p: Vector2) -> String:
+	var best := ""
+	var bd := 0.0
+	for t in terrain:
+		var one := Terrain.depth_of([t], p)
+		if absf(one) > bd:
+			bd = absf(one)
+			best = t.id
+	return best
 
 
 # ---------- 볼륨 ----------
@@ -463,7 +516,7 @@ func to_route_dict(pelvis := Vector2.INF, angle := 0.0) -> Dictionary:
 		"check_swapped": false, "time_medal_seconds": 120, "goal_slots": goal_slots, "platforms": [],
 		"start_pose": {"angle": angle, "pelvis": [snappedf(pelvis.x, 0.001), snappedf(pelvis.y, 0.001)], "slots": st},
 		"intended_moves": [], "required_techniques": [], "crux_steps": {}, "holds": hs,
-		"wall_sections": _wall_sections(), "volumes": volumes.duplicate(true),
+		"wall_sections": _wall_sections(), "volumes": volumes.duplicate(true), "terrain": terrain.duplicate(true),
 	}
 	# 두 시작 발이 바닥 가까이(발판 높이 ≤ 0.15m)면 바닥 받침(일반 문제의 시작 발판과 같음)
 	var lf := hold(start[&"LF"])
@@ -490,7 +543,7 @@ func build(pelvis := Vector2.INF, angle := 0.0) -> RouteDef:
 ## 3D 미리보기·간격·막는 것이 같이 쓰는 문제(골반 (0, 0.75), 읽기 오류는 골반과 무관). 홀드·시작·벽이 그대로면 지난 것을 쓴다
 ## (홀드 300개면 한 번 읽는 데 약 5ms, 고칠 때마다 세 번 읽던 것을 한 번으로, 2026-11-26 최적화). 받은 쪽은 고치지 않는다.
 func layout_route() -> RouteDef:
-	var key := str([holds, start, walls, route_id, name, grade, volumes, top_edge])
+	var key := str([holds, start, walls, route_id, name, grade, volumes, terrain, top_edge])
 	if key != _layout_key:
 		_layout_key = key
 		_layout = build(Vector2(0, 0.75))
@@ -553,7 +606,7 @@ func problems() -> Array:
 	if goal_hold().is_empty():
 		out.append(P_GOAL)
 	if not out.has(P_START) and not out.has(P_GOAL):
-		if Array(layout_route().errors).any(func(e): return not String(e).begins_with("name_ko")):  # 이름은 P_NAME이 알린다(둘 다 뜨면 헷갈림)
+		if Array(layout_route().errors).any(func(e): return not String(e).begins_with("name_ko") and not String(e).begins_with("지형:")):  # 이름은 P_NAME, 지형은 아래 문구가 알린다(둘 다 뜨면 헷갈림)
 			out.append(P_ROUTE)
 		elif not start_pose().balanced:
 			out.append(P_POSE)
@@ -565,6 +618,8 @@ func problems() -> Array:
 	for vi in volume_issues():
 		if not out.has(vi.text):
 			out.append(vi.text)
+	for e in Terrain.errors(terrain):
+		out.append(e)
 	return out
 
 
@@ -759,7 +814,7 @@ func to_dict() -> Dictionary:
 	for l in start:
 		st[String(l)] = start[l]
 	return {"schema": SCHEMA, "route_id": route_id, "name": name, "grade": grade, "version": version, "holds": holds.duplicate(true), "start": st, "next": _next,
-		"walls": walls.duplicate(true), "volumes": volumes.duplicate(true), "top_edge": top_edge}
+		"walls": walls.duplicate(true), "volumes": volumes.duplicate(true), "terrain": terrain.duplicate(true), "top_edge": top_edge}
 
 
 static func from_dict(d: Dictionary) -> RouteDraft:
@@ -796,6 +851,9 @@ static func from_dict(d: Dictionary) -> RouteDraft:
 	for v in d.get("volumes", []):
 		if v is Dictionary and r.volumes.size() < Volumes.MAX:
 			r.volumes.append(Volumes.make(str(v.get("id", "V%02d" % (r.volumes.size() + 90))), str(v.get("shape", "box")), float(v.get("x", 0.0)), float(v.get("y", 1.0)), str(v.get("size", "M")), int(v.get("rot", 0))))
+	for t in d.get("terrain", []):
+		if t is Dictionary and r.terrain.size() < Terrain.MAX:
+			r.terrain.append(Terrain.make(str(t.get("id", "T%02d" % (r.terrain.size() + 90))), float(t.get("x", 0.0)), float(t.get("y", 1.0)), float(t.get("rx", 0.6)), float(t.get("ry", 0.6)), float(t.get("d", 0.3))))
 	r.top_edge = str(d.get("top_edge", ""))
 	var st: Dictionary = d.get("start", {})
 	for l in r.start:

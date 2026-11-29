@@ -51,9 +51,10 @@ func _wall_top() -> float:
 
 func rebuild(d: RouteDraft) -> void:
 	logic.route = d.layout_route()
+	Terrain.current = logic.route.terrain  # 지형(2026-11-29): 홀드·몸·카메라 깊이가 읽는다(세션 없이 그리는 만들기 화면)
 	var key := str([d.walls, d.max_y()])
 	# 벽 장식(볼륨)은 벽 가장자리(|x| ≥ 1.2m)에 홀드와 0.71m 넘게 떨어져 놓인다: 그 안에 들 수 있는 가장자리 홀드가 바뀌면 다시 놓는다
-	var deco := str(d.holds.filter(func(h): return absf(h.x) > 0.49).map(func(h): return [h.x, h.y])) + str(d.volumes)  # 볼륨도 벽과 함께 다시
+	var deco := str(d.holds.filter(func(h): return absf(h.x) > 0.49).map(func(h): return [h.x, h.y])) + str(d.volumes) + str(d.terrain)  # 볼륨·지형도 벽과 함께 다시
 	var refold := fold == null or key != _wall_key
 	if refold or deco != _deco_key:
 		if refold:
@@ -109,7 +110,7 @@ func _sync_holds() -> void:
 func _sig(key: String) -> String:
 	var sl: Dictionary = logic.route.slots[key]
 	return str([sl.pos, sl.get("hold_type", ""), sl.get("size", ""), sl.get("rot_deg", 0), sl.has("hand_area"), sl.get("hand_area", {}).get("matchable", false), logic.route.goal_slots.has(key),
-		Volumes.at(logic.route.volumes, sl.pos)])  # 볼륨이 바뀌면 그 면의 홀드를 다시 붙인다
+		Volumes.at(logic.route.volumes, sl.pos), Terrain.depth_of(logic.route.terrain, sl.pos)])  # 볼륨·지형이 바뀌면 그 면의 홀드를 다시 붙인다
 
 
 ## 끄는 동안: 홀드 id를 벽 좌표로 off만큼 옮기고 rot_deg만큼 더 돌린 모습(시계 방향 +, 초안의 rot와 같음)으로 그린다.

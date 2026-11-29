@@ -23,7 +23,7 @@ const GOOD := Color("7cc443")
 const TOOLS := [["edit", "홀드 놓기"], ["wall", "벽 각도"], ["erase", "홀드 지우기"], ["start", "시작홀드 설정"]]
 const LIMB_NAMES := {&"LH": "왼손", &"RH": "오른손", &"LF": "왼발", &"RF": "오른발"}
 ## 2026-11-27 사용자 "크고작은 발판홀드는 없애. 홀드종류를 선택한 뒤 손 발 탑 홀드로 사용할지 선택": 발판 종류는 고를 수 없다(옛 문제에서는 그대로 읽음)
-const TYPES := ["jug", "crimp", "sloper", "pinch", "pocket", "volume"]  # volume: 볼륨(2026-11-28, 면에 홀드·모서리 잡기)
+const TYPES := ["jug", "crimp", "sloper", "pinch", "pocket", "volume", "terrain"]  # terrain: 자연 암벽 지형(2026-11-29, 튀어나옴·들어감)  # volume: 볼륨(2026-11-28, 면에 홀드·모서리 잡기)
 const SHAPE_KO := {"box": "상자", "wedge": "삼각"}
 const THICK_KO := {0: "위", 90: "오른쪽", 180: "아래", 270: "왼쪽"}
 const ROLES := [["hand", "손으로"], ["foot", "발로"], ["top", "탑으로"]]
@@ -48,6 +48,7 @@ var sel_type := "jug"
 var sel_role := "hand"    # 놓을 쓰임: hand | foot | top
 var sel_size := "M"       # 놓을 크기(2026-11-26 사용자 "홀드종류 먼저 선택 손 발 탑홀드 선택하고 크기 선택")
 var sel_shape := "box"    # 놓을 볼륨 모양
+var sel_kind := "bump"    # 놓을 지형: "bump" 튀어나옴 | "dent" 들어감(2026-11-29)
 var sel_vrot := 0         # 놓을 삼각 볼륨의 두꺼운 쪽(0 위 · 90 오른쪽 · 180 아래 · 270 왼쪽)
 var selected := ""
 var message := ""
@@ -276,7 +277,7 @@ func _down(pos: Vector2) -> void:
 	if not _wall_rect().has_point(pos):
 		return
 	var w: Vector2 = view.screen_to_wall(pos)
-	_press = {"kind": "wall", "pos": pos, "wall": w, "hold": _hold_at(w), "volume": _volume_at(w), "moved": false}
+	_press = {"kind": "wall", "pos": pos, "wall": w, "hold": _hold_at(w), "volume": _volume_at(w), "terrain": draft.terrain_at(w), "moved": false}
 
 
 func _drag(pos: Vector2, rel: Vector2) -> void:
@@ -294,10 +295,17 @@ func _drag(pos: Vector2, rel: Vector2) -> void:
 			selected = _press.hold  # 고른 홀드가 없으면 끌기 시작한 홀드를 옮긴다
 		elif tool == "edit" and selected == "" and sel_type == "volume" and _press.volume != "" and _tut_edit_ok():
 			selected = _press.volume
+		elif tool == "edit" and selected == "" and sel_type == "terrain" and _press.terrain != "" and _tut_edit_ok():
+			selected = _press.terrain
 	if not _press.moved:
 		return
 	var vol := draft.volume(selected)
-	if tool == "edit" and not vol.is_empty() and _tut_edit_ok():
+	var ter := draft.terrain_item(selected)
+	if tool == "edit" and not ter.is_empty() and _tut_edit_ok():
+		# 고른 지형을 끈다: 놓으면 옮긴다(벽은 놓을 때 다시 만든다, 끄는 동안은 벽 위에 테두리로)
+		_preview = {"id": selected, "off": view.screen_to_wall(pos) - _press.wall, "rot": 0, "terrain": true}
+		queue_redraw()
+	elif tool == "edit" and not vol.is_empty() and _tut_edit_ok():
 		# 고른 볼륨을 끈다: 그 면의 홀드도 같이(벽 밖·바닥 아래로는 안 감)
 		var hs := Volumes.side(vol) * 0.5
 		var c := Volumes.center(vol)
@@ -337,7 +345,12 @@ func _up(pos: Vector2) -> void:
 	if p.moved:
 		if not _preview.is_empty():
 			var off: Vector2 = _preview.off
-			if _preview.get("volume", false):
+			if _preview.get("terrain", false):
+				var t := draft.terrain_item(_preview.id)
+				_preview = {}
+				if off.length() >= 0.005:
+					draft.move_terrain(t.id, float(t.x) + off.x, float(t.y) + off.y)
+			elif _preview.get("volume", false):
 				var v := draft.volume(_preview.id)
 				_preview = {}
 				if off.length() >= 0.005:
@@ -425,6 +438,18 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 					sel_type = draft.hold(selected).type
 					if not RouteDraft.roles_for(sel_type).has(sel_role):
 						sel_role = RouteDraft.roles_for(sel_type)[0]
+			elif sel_type == "terrain":
+				# 지형: 놓인 지형을 누르면 고르고(다시 누르면 해제), 빈 벽을 누르면 놓는다. 지형 위 홀드는 홀드 종류를 고르고 누른다
+				var tid := draft.terrain_at(w)
+				if tid != "":
+					selected = "" if tid == selected else tid
+				else:
+					var nid := draft.place_terrain(sel_kind, w.x, w.y, sel_size)
+					if nid == "":
+						_say("지형은 %d개까지 놓을 수 있어요" % Terrain.MAX)
+					else:
+						selected = nid
+						_changed()
 			elif sel_type == "volume":
 				# 볼륨: 놓인 볼륨을 누르면 고르고(다시 누르면 해제), 빈 벽을 누르면 놓는다. 볼륨 위에 홀드를 놓으려면 홀드 종류를 고른다
 				var vid := _volume_at(w)
@@ -460,6 +485,12 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 				var vid := _volume_at(w)
 				draft.remove_volume(vid)
 				if selected == vid:
+					selected = ""
+				_changed()
+			elif draft.terrain_at(w) != "":  # 지형도 지워도 홀드는 벽에 남는다(평평한 벽으로)
+				var tid := draft.terrain_at(w)
+				draft.remove_terrain(tid)
+				if selected == tid:
 					selected = ""
 				_changed()
 		"start":
@@ -570,13 +601,23 @@ func _do(action: String, arg: String) -> void:
 			_preview = {}
 		"limb":
 			start_limb = StringName(arg)
-		"type" when arg == "volume" or sel_type == "volume":  # 볼륨 ↔ 홀드: 고른 것은 놓는다(다른 쪽 크기 버튼이 바꾸지 않게)
-			if (arg == "volume") != (not draft.volume(selected).is_empty()):
+		"type" when arg in ["volume", "terrain"] or sel_type in ["volume", "terrain"]:  # 볼륨·지형 ↔ 홀드: 고른 것은 놓는다(다른 쪽 크기 버튼이 바꾸지 않게)
+			if (arg == "volume") != (not draft.volume(selected).is_empty()) or (arg == "terrain") != (not draft.terrain_item(selected).is_empty()):
 				selected = ""
 			sel_type = arg
-			if arg != "volume" and not RouteDraft.roles_for(arg).has(sel_role):
+			if not arg in ["volume", "terrain"] and not RouteDraft.roles_for(arg).has(sel_role):
 				sel_role = RouteDraft.roles_for(arg)[0]
 			tool = "edit"
+		"tkind":  # 지형 튀어나옴·들어감(고른 지형이 있으면 그것도: 깊이 부호만 바꾼다)
+			sel_kind = arg
+			var t := draft.terrain_item(selected)
+			if not t.is_empty():
+				var sz := _terrain_size(t)
+				var nx := float(t.x)
+				var ny := float(t.y)
+				draft.remove_terrain(selected)
+				selected = draft.place_terrain(arg, nx, ny, sz)
+				_changed()
 		"shape":
 			sel_shape = arg
 			var v := draft.volume(selected)
@@ -611,6 +652,15 @@ func _do(action: String, arg: String) -> void:
 				tool = "edit"
 			else:
 				_say("%s 탑이 될 수 없어요(두 손으로 같이 잡을 수 없어요)" % _eun(HoldTypes.name_ko(sel_type)))
+		"size" when not draft.terrain_item(selected).is_empty():
+			sel_size = arg
+			var t := draft.terrain_item(selected)
+			var kind := "dent" if float(t.d) < 0.0 else "bump"
+			var nx := float(t.x)
+			var ny := float(t.y)
+			draft.remove_terrain(selected)
+			selected = draft.place_terrain(kind, nx, ny, arg)
+			_changed()
 		"size" when not draft.volume(selected).is_empty():
 			sel_size = arg
 			var v := draft.volume(selected)
@@ -647,7 +697,9 @@ func _do(action: String, arg: String) -> void:
 				draft.set_matchable(selected, not bool(h.get("matchable", false)))
 				_changed()
 		"delete":
-			if not draft.volume(selected).is_empty():
+			if not draft.terrain_item(selected).is_empty():
+				draft.remove_terrain(selected)
+			elif not draft.volume(selected).is_empty():
 				draft.remove_volume(selected)
 			else:
 				draft.remove(selected)
@@ -963,6 +1015,20 @@ func _draw_wall_overlay(_size: Vector2) -> void:
 		var sc := PackedVector2Array(pts.map(func(q): return w2s.call(q)))
 		sc.append(sc[0])
 		draw_polyline(sc, SHOE if sel else RED, (4.0 if sel else 3.0) * k, true)
+	# 지형 테두리(2026-11-29): [지형]을 고른 동안 모두 흐리게(튀어나옴 흰색·들어감 하늘색), 고른 것은 노랑. 끄는 동안은 옮길 자리에
+	for t in draft.terrain:
+		var sel: bool = t.id == selected
+		if not (sel or sel_type == "terrain") or float(t.y) < lo - 2.0 or float(t.y) > hi + 2.0:
+			continue
+		var c := Vector2(float(t.x), float(t.y)) + (_preview.off as Vector2 if _preview.get("id", "") == t.id else Vector2.ZERO)
+		var sc := PackedVector2Array()
+		for i in 33:
+			var a := TAU * i / 32.0
+			var q := c + Vector2(cos(a) * float(t.rx), sin(a) * float(t.ry))
+			if view.in_view(q):
+				sc.append(w2s.call(q))
+		if sc.size() >= 2:
+			draw_polyline(sc, SHOE if sel else (Color(0.6, 0.85, 1.0, 0.7) if float(t.d) < 0.0 else Color(1, 1, 1, 0.6)), (4.0 if sel else 2.0) * k, true)
 	# 볼륨 모서리·면 시작 자리와 모서리 탑의 이름표(홀드 목록에 없어 따로)
 	var vlabels := {}
 	for l in draft.start:
@@ -1069,8 +1135,11 @@ func _draw_panel(size: Vector2) -> void:
 	var cw := (w - 20 * k) / 3.0
 	for i in TYPES.size():
 		var r := Rect2(Vector2(x + (i % 3) * (cw + 10 * k), y + int(i / 3) * 54 * k), Vector2(cw, 46 * k))
-		_button(r, "볼륨" if TYPES[i] == "volume" else HoldTypes.name_ko(TYPES[i]), "type", TYPES[i], 18, sel_type == TYPES[i] and tool == "edit")
+		_button(r, {"volume": "볼륨", "terrain": "지형"}.get(TYPES[i], HoldTypes.name_ko(TYPES[i])), "type", TYPES[i], 18, sel_type == TYPES[i] and tool == "edit")
 	y += ceili(TYPES.size() / 3.0) * 54 * k + 2 * k
+	if sel_type == "terrain":
+		_draw_terrain_panel(size, x, w, y, cw)
+		return
 	if sel_type == "volume":
 		_draw_volume_panel(size, x, w, y, cw)
 		return
@@ -1114,6 +1183,39 @@ func _draw_panel(size: Vector2) -> void:
 		_button(Rect2(Vector2(x + i * (bw + 10 * k), btn_y), Vector2(bw, 46 * k)), b[0], "rot", b[1], 19)
 	var dl := _dial()
 	_draw_dial(dl[0], dl[1], true, rot)
+
+
+## 지형 크기 이름(반지름으로 Terrain.SIZES에서 찾음).
+static func _terrain_size(t: Dictionary) -> String:
+	for sz in Terrain.SIZES:
+		if is_equal_approx(float(Terrain.SIZES[sz][0]), float(t.rx)):
+			return sz
+	return "M"
+
+
+## 지형을 고른 오른쪽 판(2026-11-29): 튀어나옴·들어감, 크기(고른 지형이 있으면 그것도), 고른 지형 정보·지우기.
+func _draw_terrain_panel(_size: Vector2, x: float, w: float, y: float, cw: float) -> void:
+	var t := draft.terrain_item(selected)
+	var kind := ("dent" if float(t.d) < 0.0 else "bump") if not t.is_empty() else sel_kind
+	_text(Vector2(x, y + 16 * k), "모양", 16, DIM)
+	y += 24 * k
+	for i in 2:
+		var kk: String = ["bump", "dent"][i]
+		_button(Rect2(Vector2(x + i * (cw * 1.5 + 10 * k), y), Vector2(cw * 1.5, 46 * k)), ["튀어나옴", "들어감"][i], "tkind", kk, 19, kind == kk and tool == "edit")
+	y += 56 * k
+	_text(Vector2(x, y + 16 * k), "크기", 16, DIM)
+	y += 24 * k
+	var cur: String = _terrain_size(t) if not t.is_empty() else sel_size
+	for i in 3:
+		var sz: String = HoldTypes.SIZES[i]
+		_button(Rect2(Vector2(x + i * (cw + 10 * k), y), Vector2(cw, 46 * k)), SIZE_KO[sz], "size", sz, 19, cur == sz and tool == "edit")
+	y += 56 * k
+	if t.is_empty():
+		_wrap(Vector2(x, y + 20 * k), "모양·크기를 고르고 빈 벽을 누르면 벽이 둥글게 튀어나오거나 들어가요. 혹 위·아래·옆 어디에나 홀드를 놓을 수 있어요: 홀드 종류를 고르고 누르세요. 혹 아랫면은 더 가파르고(손 힘이 빨리 빠짐) 윗면은 누운 벽처럼 발에 무게가 실려요. 움푹한 곳 깊이 놓은 홀드는 팔이 더 뻗어야 닿아요.", w, 17, DIM)
+		return
+	_text(Vector2(x, y + 22 * k), "고른 지형: %s · %s · 깊이 %dcm" % ["들어감" if float(t.d) < 0.0 else "튀어나옴", SIZE_KO[cur], roundi(absf(float(t.d)) * 100.0)], 20, CHALK)
+	y += 34 * k
+	_button(Rect2(Vector2(x, y + 10 * k), Vector2(w - 170 * k, 46 * k)), "이 지형 지우기", "delete", "", 19)
 
 
 ## 볼륨을 고른 오른쪽 판(2026-11-28): 모양·크기(고른 볼륨이 있으면 그 볼륨도), 고른 볼륨의 정보·방향 돌리기·지우기.
