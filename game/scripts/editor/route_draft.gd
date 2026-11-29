@@ -348,16 +348,39 @@ func terrain_item(id: String) -> Dictionary:
 	return {}
 
 
-## 지형을 (x, y)에 놓는다. kind "bump"(튀어나옴) | "dent"(들어감), 크기 Terrain.SIZES. 반환: id, 못 놓으면 "".
-func place_terrain(kind: String, x: float, y: float, size := "M") -> String:
-	if terrain.size() >= Terrain.MAX or not Terrain.SIZES.has(size):
+## 지형을 (x, y)에 놓는다. kind "bump"(튀어나옴) | "dent"(들어감). 크기는 Terrain.SIZES 이름이거나, rx > 0이면 반지름 rx·깊이 depth(크기, 부호는 kind)
+## (2026-11-29 만들기 막대). 반환: id, 못 놓으면 "".
+func place_terrain(kind: String, x: float, y: float, size := "M", rx := 0.0, depth := 0.0) -> String:
+	if terrain.size() >= Terrain.MAX or (rx <= 0.0 and not Terrain.SIZES.has(size)):
 		return ""
 	_push()
-	var z: Array = Terrain.SIZES[size]
+	var z: Array = Terrain.SIZES.get(size, Terrain.SIZES.M)
 	var t := Terrain.make("T%02d" % _next, _sx(x), _sy(y), z[0], z[0], z[2] if kind == "dent" else z[1])
 	_next += 1
 	terrain.append(t)
+	if rx > 0.0:
+		_shape(t, rx, -absf(depth) if kind == "dent" else absf(depth))
 	return t.id
+
+
+## 지형의 너비(반지름, 좌우·위아래 같이)·깊이(+ 솟음, − 들어감)를 바꾼다. 범위와 경사 60° 한도로 자른다(Terrain.max_depth_for).
+## push: 되돌리기 기록(막대를 끄는 동안은 처음 한 번만).
+func set_terrain_shape(id: String, rx: float, depth: float, push := true) -> void:
+	var t := terrain_item(id)
+	if t.is_empty():
+		return
+	if push:
+		_push()
+	_shape(t, rx, depth)
+
+
+static func _shape(t: Dictionary, rx: float, depth: float) -> void:
+	var r := snappedf(clampf(rx, Terrain.R_RANGE.x, Terrain.R_RANGE.y), 0.01)
+	var bump := depth >= 0.0
+	var m := clampf(absf(depth), Terrain.D_OUT.x, Terrain.max_depth_for(r, bump))
+	t.rx = r
+	t.ry = r
+	t.d = snappedf(m if bump else -m, 0.01)
 
 
 func move_terrain(id: String, x: float, y: float) -> void:

@@ -75,7 +75,8 @@ func test_editor_ui_places_terrain() -> void:
 	ui.tool = "edit"
 	ui.sel_type = "terrain"
 	ui.sel_kind = "dent"
-	ui.sel_size = "L"
+	ui.sel_rx = 1.0
+	ui.sel_depth = 0.25
 	ui._tap_wall(Vector2(0.5, 3.0), "")
 	runner.check(ui.draft.terrain.size() == 1 and is_equal_approx(float(ui.draft.terrain[0].d), -0.25) and ui.selected == ui.draft.terrain[0].id, "빈 벽을 누르면 고른 지형이 놓이고 골라짐")
 	ui._tap_wall(Vector2(0.5, 3.0), "")
@@ -83,4 +84,36 @@ func test_editor_ui_places_terrain() -> void:
 	ui.tool = "erase"
 	ui._tap_wall(Vector2(0.55, 3.1), "")
 	runner.check(ui.draft.terrain.is_empty(), "지우기 도구로 지움")
+	ui.free()
+
+
+## 너비·솟음(들어감) 정하기(2026-11-29 사용자 "드래그해서 조절", "최대 2배 더 넓게 … 2배 더 높게 솟거나 들어갈수있게").
+func test_set_terrain_shape() -> void:
+	var d := _draft()
+	var id := d.place_terrain("bump", 0.0, 3.0, "M")
+	var n := d._undo.size()
+	d.set_terrain_shape(id, 2.5, 1.5)
+	var t := d.terrain_item(id)
+	runner.check(is_equal_approx(float(t.rx), 2.0) and is_equal_approx(float(t.ry), 2.0) and is_equal_approx(float(t.d), 0.9), "최대 너비 4m(반지름 2.0)·솟음 0.9m로 자름 %s" % [t])
+	d.set_terrain_shape(id, 0.3, 0.9, false)
+	runner.check(is_equal_approx(float(d.terrain_item(id).d), 0.33) and d._undo.size() == n + 1, "작은 혹은 경사 60° 한도까지, 기록 없이 바꾸면 되돌리기 하나")
+	var dent := d.place_terrain("dent", 0.8, 1.2, "S")
+	d.set_terrain_shape(dent, 1.5, -0.8)
+	runner.check(is_equal_approx(float(d.terrain_item(dent).d), -0.5), "들어감은 0.5m까지")
+	runner.check(d.problems().is_empty(), "막대로 정한 지형은 막는 것 없음 %s" % [d.problems()])
+
+
+func test_editor_sliders() -> void:
+	var ui = load("res://scenes/editor_ui.gd").new()
+	ui.draft = _draft()
+	ui.tool = "edit"
+	ui.sel_type = "terrain"
+	ui._apply_slider("width", 1.0, true)
+	ui._apply_slider("depth", 1.0, false)
+	runner.check(is_equal_approx(ui.sel_rx, 2.0) and is_equal_approx(ui.sel_depth, 0.9), "고른 지형 없을 때: 놓을 크기만(너비 4m·솟음 0.9m)")
+	ui._tap_wall(Vector2(0.0, 3.5), "")
+	var id: String = ui.selected
+	ui._apply_slider("width", 0.0, true)
+	var t: Dictionary = ui.draft.terrain_item(id)
+	runner.check(is_equal_approx(float(t.rx), 0.2) and float(t.d) <= 0.221, "고른 지형: 너비를 줄이면 깊이도 경사 한도로 %s" % [t])
 	ui.free()

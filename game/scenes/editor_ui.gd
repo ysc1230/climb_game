@@ -49,6 +49,9 @@ var sel_role := "hand"    # 놓을 쓰임: hand | foot | top
 var sel_size := "M"       # 놓을 크기(2026-11-26 사용자 "홀드종류 먼저 선택 손 발 탑홀드 선택하고 크기 선택")
 var sel_shape := "box"    # 놓을 볼륨 모양
 var sel_kind := "bump"    # 놓을 지형: "bump" 튀어나옴 | "dent" 들어감(2026-11-29)
+var sel_rx := 0.6         # 놓을 지형 반지름(너비 = 2배, 막대로 정함)
+var sel_depth := 0.3      # 놓을 지형 깊이 크기(솟음·들어감)
+var _sliders: Array = []  # 이번 그리기의 끌기 막대 [{rect, key}](지형 너비·깊이)
 var sel_vrot := 0         # 놓을 삼각 볼륨의 두꺼운 쪽(0 위 · 90 오른쪽 · 180 아래 · 270 왼쪽)
 var selected := ""
 var message := ""
@@ -268,6 +271,11 @@ func _down(pos: Vector2) -> void:
 		_press = {"kind": "scroll"}
 		_scroll_to(pos.y)
 		return
+	for sl in _sliders:  # 지형 너비·깊이 막대: 누른 곳부터 끄는 대로(조절 원보다 먼저)
+		if (sl.rect as Rect2).grow(10 * k).has_point(pos):
+			_press = {"kind": "slider", "key": sl.key, "rect": sl.rect, "first": true}
+			_slider_to(pos)
+			return
 	var dl := _dial()
 	if tool in ["edit", "wall"] and pos.distance_to(dl[0]) <= dl[1] * 1.25 and _tut_edit_ok():
 		_press = {"kind": "dial", "first": true}
@@ -288,6 +296,9 @@ func _drag(pos: Vector2, rel: Vector2) -> void:
 		return
 	if _press.kind == "dial":
 		_dial_to(pos)
+		return
+	if _press.kind == "slider":
+		_slider_to(pos)
 		return
 	if not _press.moved and pos.distance_to(_press.pos) > DRAG_PX * k:
 		_press.moved = true
@@ -339,6 +350,9 @@ func _up(pos: Vector2) -> void:
 	_press = {}
 	if p.kind == "dial":
 		_dial_end()
+		return
+	if p.kind == "slider":
+		_changed()  # 끄는 동안은 벽만 다시 그렸다: 놓으면 점검까지
 		return
 	if p.kind != "wall":
 		return
@@ -408,6 +422,34 @@ func _dial_to(pos: Vector2) -> void:
 	queue_redraw()
 
 
+func _slider_to(pos: Vector2) -> void:
+	var r: Rect2 = _press.rect
+	_apply_slider(str(_press.key), clampf((pos.x - r.position.x) / maxf(r.size.x, 1.0), 0.0, 1.0), bool(_press.first))
+	_press.first = false
+
+
+## 막대 값 t(0~1) → 너비(반지름 0.2~2.0m) 또는 깊이(0.05m~그 너비의 한도). 고른 지형이 있으면 그것을, 없으면 놓을 크기를 바꾼다.
+## first: 끌기 시작(되돌리기 기록 한 번). 끄는 동안은 벽만 다시 그린다.
+func _apply_slider(key: String, t: float, first: bool) -> void:
+	var cur := draft.terrain_item(selected)
+	var bump: bool = (float(cur.d) >= 0.0) if not cur.is_empty() else sel_kind != "dent"
+	var rx: float = float(cur.rx) if not cur.is_empty() else sel_rx
+	var dep: float = absf(float(cur.d)) if not cur.is_empty() else sel_depth
+	if key == "width":
+		rx = snappedf(lerpf(Terrain.R_RANGE.x, Terrain.R_RANGE.y, t), 0.05)
+		dep = minf(dep, Terrain.max_depth_for(rx, bump))
+	else:
+		dep = snappedf(lerpf(Terrain.D_OUT.x, Terrain.max_depth_for(rx, bump), t), 0.01)
+	if cur.is_empty():
+		sel_rx = rx
+		sel_depth = dep
+	else:
+		draft.set_terrain_shape(selected, rx, dep if bump else -dep, first)
+		if view != null:
+			view.rebuild(draft)
+	queue_redraw()
+
+
 func _dial_end() -> void:
 	if tool == "wall":
 		_wall_dirty = false
@@ -444,7 +486,7 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 				if tid != "":
 					selected = "" if tid == selected else tid
 				else:
-					var nid := draft.place_terrain(sel_kind, w.x, w.y, sel_size)
+					var nid := draft.place_terrain(sel_kind, w.x, w.y, "M", sel_rx, sel_depth)
 					if nid == "":
 						_say("지형은 %d개까지 놓을 수 있어요" % Terrain.MAX)
 					else:
@@ -608,16 +650,13 @@ func _do(action: String, arg: String) -> void:
 			if not arg in ["volume", "terrain"] and not RouteDraft.roles_for(arg).has(sel_role):
 				sel_role = RouteDraft.roles_for(arg)[0]
 			tool = "edit"
-		"tkind":  # 지형 튀어나옴·들어감(고른 지형이 있으면 그것도: 깊이 부호만 바꾼다)
+		"tkind":  # 지형 튀어나옴·들어감(고른 지형이 있으면 그것도: 깊이 부호만 바꾼다, 들어감 한도로 자름)
 			sel_kind = arg
 			var t := draft.terrain_item(selected)
 			if not t.is_empty():
-				var sz := _terrain_size(t)
-				var nx := float(t.x)
-				var ny := float(t.y)
-				draft.remove_terrain(selected)
-				selected = draft.place_terrain(arg, nx, ny, sz)
+				draft.set_terrain_shape(selected, float(t.rx), absf(float(t.d)) * (-1.0 if arg == "dent" else 1.0))
 				_changed()
+			sel_depth = minf(sel_depth, Terrain.max_depth_for(sel_rx, arg != "dent"))
 		"shape":
 			sel_shape = arg
 			var v := draft.volume(selected)
@@ -652,15 +691,6 @@ func _do(action: String, arg: String) -> void:
 				tool = "edit"
 			else:
 				_say("%s 탑이 될 수 없어요(두 손으로 같이 잡을 수 없어요)" % _eun(HoldTypes.name_ko(sel_type)))
-		"size" when not draft.terrain_item(selected).is_empty():
-			sel_size = arg
-			var t := draft.terrain_item(selected)
-			var kind := "dent" if float(t.d) < 0.0 else "bump"
-			var nx := float(t.x)
-			var ny := float(t.y)
-			draft.remove_terrain(selected)
-			selected = draft.place_terrain(kind, nx, ny, arg)
-			_changed()
 		"size" when not draft.volume(selected).is_empty():
 			sel_size = arg
 			var v := draft.volume(selected)
@@ -911,6 +941,7 @@ func _draw_share(size: Vector2) -> void:
 
 func _draw() -> void:
 	_buttons = []
+	_sliders = []
 	var size := get_viewport_rect().size
 	if view == null:
 		return
@@ -1185,14 +1216,6 @@ func _draw_panel(size: Vector2) -> void:
 	_draw_dial(dl[0], dl[1], true, rot)
 
 
-## 지형 크기 이름(반지름으로 Terrain.SIZES에서 찾음).
-static func _terrain_size(t: Dictionary) -> String:
-	for sz in Terrain.SIZES:
-		if is_equal_approx(float(Terrain.SIZES[sz][0]), float(t.rx)):
-			return sz
-	return "M"
-
-
 ## 지형을 고른 오른쪽 판(2026-11-29): 튀어나옴·들어감, 크기(고른 지형이 있으면 그것도), 고른 지형 정보·지우기.
 func _draw_terrain_panel(_size: Vector2, x: float, w: float, y: float, cw: float) -> void:
 	var t := draft.terrain_item(selected)
@@ -1203,17 +1226,26 @@ func _draw_terrain_panel(_size: Vector2, x: float, w: float, y: float, cw: float
 		var kk: String = ["bump", "dent"][i]
 		_button(Rect2(Vector2(x + i * (cw * 1.5 + 10 * k), y), Vector2(cw * 1.5, 46 * k)), ["튀어나옴", "들어감"][i], "tkind", kk, 19, kind == kk and tool == "edit")
 	y += 56 * k
-	_text(Vector2(x, y + 16 * k), "크기", 16, DIM)
-	y += 24 * k
-	var cur: String = _terrain_size(t) if not t.is_empty() else sel_size
-	for i in 3:
-		var sz: String = HoldTypes.SIZES[i]
-		_button(Rect2(Vector2(x + i * (cw + 10 * k), y), Vector2(cw, 46 * k)), SIZE_KO[sz], "size", sz, 19, cur == sz and tool == "edit")
-	y += 56 * k
+	# 너비·깊이 막대(2026-11-29 사용자 "큰 정도를 드래그해서 조절", "좌우 너비랑 솟구친 높이"): 누른 곳부터 끄는 대로
+	var bump := kind != "dent"
+	var rx: float = float(t.rx) if not t.is_empty() else sel_rx
+	var dep: float = absf(float(t.d)) if not t.is_empty() else sel_depth
+	var dmax := Terrain.max_depth_for(rx, bump)
+	for row in [["width", "너비 %.1fm" % (rx * 2.0), inverse_lerp(Terrain.R_RANGE.x, Terrain.R_RANGE.y, rx)],
+			["depth", ("솟음 %dcm" if bump else "들어감 %dcm") % roundi(dep * 100.0), inverse_lerp(Terrain.D_OUT.x, maxf(dmax, Terrain.D_OUT.x + 0.001), dep)]]:
+		_text(Vector2(x, y + 18 * k), row[1], 18, CHALK)
+		y += 28 * k
+		var bar := Rect2(Vector2(x + 10 * k, y + 8 * k), Vector2(w - 20 * k, 14 * k))
+		draw_style_box(_box(Color(NIGHT, 0.7), 7 * k, HAIR, 1.5), bar)
+		var fill := Rect2(bar.position, Vector2(bar.size.x * clampf(float(row[2]), 0.0, 1.0), bar.size.y))
+		draw_style_box(_box(SHOE, 7 * k), fill)
+		draw_circle(Vector2(fill.end.x, bar.get_center().y), 15 * k, CREAM)
+		_sliders.append({"rect": bar, "key": row[0]})
+		y += 40 * k
 	if t.is_empty():
-		_wrap(Vector2(x, y + 20 * k), "모양·크기를 고르고 빈 벽을 누르면 벽이 둥글게 튀어나오거나 들어가요. 혹 위·아래·옆 어디에나 홀드를 놓을 수 있어요: 홀드 종류를 고르고 누르세요. 혹 아랫면은 더 가파르고(손 힘이 빨리 빠짐) 윗면은 누운 벽처럼 발에 무게가 실려요. 움푹한 곳 깊이 놓은 홀드는 팔이 더 뻗어야 닿아요.", w, 17, DIM)
+		_wrap(Vector2(x, y + 20 * k), "모양을 고르고 막대를 끌어 너비·높이를 정한 뒤 빈 벽을 누르면 벽이 둥글게 튀어나오거나 들어가요. 놓인 지형을 누르고 막대를 끌면 그 크기가 바뀌어요. 혹 위·아래·옆 어디에나 홀드를 놓을 수 있어요: 홀드 종류를 고르고 누르세요. 혹 아랫면은 더 가파르고(손 힘이 빨리 빠짐) 윗면은 누운 벽처럼 발에 무게가 실려요. 움푹한 곳 깊이 놓은 홀드는 팔이 더 뻗어야 닿아요.", w, 17, DIM)
 		return
-	_text(Vector2(x, y + 22 * k), "고른 지형: %s · %s · 깊이 %dcm" % ["들어감" if float(t.d) < 0.0 else "튀어나옴", SIZE_KO[cur], roundi(absf(float(t.d)) * 100.0)], 20, CHALK)
+	_text(Vector2(x, y + 22 * k), "고른 지형: %s" % ("들어감" if float(t.d) < 0.0 else "튀어나옴"), 20, CHALK)
 	y += 34 * k
 	_button(Rect2(Vector2(x, y + 10 * k), Vector2(w - 170 * k, 46 * k)), "이 지형 지우기", "delete", "", 19)
 

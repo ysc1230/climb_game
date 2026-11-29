@@ -6,16 +6,23 @@ extends RefCounted
 ## 판정(PoseSolver·ClimbRules)은 정적 current를 읽는다. 세션·봇·탐색기가 문제를 열 때 정한다(ClimbRules.wall_deg와 같은 방식).
 
 const MAX := 12
-const R_RANGE := Vector2(0.2, 1.5)
-const D_OUT := Vector2(0.05, 0.45)     # 튀어나옴 깊이 범위
-const D_IN := Vector2(-0.25, -0.05)    # 들어감 깊이 범위
-const CLIP := Vector2(-0.25, 0.5)      # 합친 깊이
+## 2026-11-29 사용자 "최대 2배 더 넓게 하고 2배 더 높게 솟거나 들어갈수있게": 반지름 2.0(너비 4m), 솟음 0.9, 들어감 0.5
+const R_RANGE := Vector2(0.2, 2.0)
+const D_OUT := Vector2(0.05, 0.9)      # 튀어나옴 깊이 범위
+const D_IN := Vector2(-0.5, -0.05)     # 들어감 깊이 범위
+const CLIP := Vector2(-0.5, 1.0)       # 합친 깊이
+const SLOPE_DEPTH := 1.1               # 혹 하나의 가장 가파른 곳 = 깊이·π/(2·반지름): 60° 안이려면 깊이 ≤ 1.1 × 반지름
 const MAX_SLOPE_DEG := 60.0
 const CHECK_STEP := 0.05
 ## 만들기 크기: [반지름, 튀어나옴 깊이, 들어감 깊이]
 const SIZES := {"S": [0.3, 0.15, -0.10], "M": [0.6, 0.30, -0.18], "L": [1.0, 0.45, -0.25]}
 
 static var current: Array = []
+
+
+## 반지름 r 혹(bump) 또는 움푹(dent)의 가장 큰 깊이(크기): 범위 최대와 경사 60° 한도 중 작은 것. 만들기 막대가 쓴다.
+static func max_depth_for(r: float, bump: bool) -> float:
+	return snappedf(minf(D_OUT.y if bump else -D_IN.x, SLOPE_DEPTH * r), 0.01)
 
 
 static func make(id: String, x: float, y: float, rx: float, ry: float, d: float) -> Dictionary:

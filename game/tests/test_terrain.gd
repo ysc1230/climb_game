@@ -41,10 +41,12 @@ func test_terrain_validation() -> void:
 		many.append(Terrain.make("T%02d" % i, -1.2 + i * 0.2, 1.0 + (i % 3), 0.3, 0.3, 0.15))
 	runner.check(not Terrain.errors(many).is_empty(), "13개 → 오류")
 	runner.check(not Terrain.errors([Terrain.make("T01", 0, 2, 0.1, 0.3, 0.15)]).is_empty(), "반지름 0.1 → 오류")
-	runner.check(not Terrain.errors([Terrain.make("T01", 0, 2, 0.6, 0.6, 0.6)]).is_empty(), "깊이 0.6 → 오류")
+	runner.check(not Terrain.errors([Terrain.make("T01", 0, 2, 1.0, 1.0, 1.0)]).is_empty(), "깊이 1.0(최대 0.9 넘음) → 오류")
+	runner.check(not Terrain.errors([Terrain.make("T01", 0, 2, 2.2, 2.2, 0.3)]).is_empty(), "반지름 2.2(최대 2.0 넘음) → 오류")
+	runner.check(Terrain.errors([Terrain.make("T01", 0, 2, 2.0, 2.0, 0.9), Terrain.make("T02", 0, 7, 1.0, 1.0, -0.5)]).is_empty(), "2배: 너비 4m·솟음 0.9m, 들어감 0.5m는 됨")
 	runner.check(not Terrain.errors([Terrain.make("T01", 0, 2, 0.6, 0.6, 0.02)]).is_empty(), "깊이 0.02(너무 얕음) → 오류")
-	var two := [Terrain.make("T01", 0, 2, 1.0, 1.0, 0.45), Terrain.make("T02", 0, 2, 0.3, 0.3, 0.45)]
-	runner.check(is_equal_approx(Terrain.depth_of(two, Vector2(0, 2)), 0.5), "겹치면 0.5로 자름")
+	var two := [Terrain.make("T01", 0, 2, 1.0, 1.0, 0.9), Terrain.make("T02", 0, 2, 0.3, 0.3, 0.3)]
+	runner.check(is_equal_approx(Terrain.depth_of(two, Vector2(0, 2)), 1.0), "겹치면 1.0으로 자름")
 	runner.check(not Terrain.errors(two).is_empty(), "겹쳐 60° 넘게 가파르면 오류 %s" % [Terrain.errors(two)])
 	var ok := []
 	var i := 0
@@ -60,6 +62,12 @@ func test_route_reads_terrain() -> void:
 	d.terrain = [{"id": "T01", "x": 0.0, "y": 2.0, "rx": 0.6, "ry": 0.6, "d": 0.3}]
 	var r := RouteDef.from_dict(d)
 	runner.check(r.terrain.size() == 1 and r.errors.is_empty(), "지형 하나 읽음 %s" % [r.errors])
-	d.terrain = [{"id": "T01", "x": 0.0, "y": 2.0, "rx": 0.6, "ry": 0.6, "d": 0.9}]
+	d.terrain = [{"id": "T01", "x": 0.0, "y": 2.0, "rx": 0.6, "ry": 0.6, "d": 1.2}]
 	var bad := RouteDef.from_dict(d)
 	runner.check(Array(bad.errors).any(func(e): return str(e).begins_with("지형:")), "잘못된 깊이 → 지형 오류 %s" % [bad.errors])
+
+
+## 만들기 막대의 깊이 한도: 면 경사 60°를 넘지 않게 반지름의 1.1배까지.
+func test_max_depth_for() -> void:
+	runner.check(is_equal_approx(Terrain.max_depth_for(0.3, true), 0.33) and is_equal_approx(Terrain.max_depth_for(2.0, true), 0.9) and is_equal_approx(Terrain.max_depth_for(2.0, false), 0.5), "작은 혹은 경사로, 큰 혹은 최대치로")
+	runner.check(Terrain.errors([Terrain.make("T01", 0, 2, 0.3, 0.3, Terrain.max_depth_for(0.3, true))]).is_empty(), "한도 깊이는 오류 없음")
