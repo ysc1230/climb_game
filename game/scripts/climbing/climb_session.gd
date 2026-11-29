@@ -57,7 +57,8 @@ func _init(p_route: RouteDef) -> void:
 
 
 func reset() -> void:
-	ClimbRules.wall_deg = route.body_angle(route.start_pelvis.y)  # 꺾이는 벽(docs/57): 시작 골반 높이의 각도
+	Terrain.current = route.terrain  # 지형(2026-11-29): 판정이 읽는 정적 값, 문제를 열 때마다 덮어씀
+	ClimbRules.wall_deg = route.body_angle_at(route.start_pelvis)  # 꺾이는 벽(docs/57): 시작 골반 높이의 각도
 	halted = &""
 	_reset_pose(route.start_pelvis, route.start_angle, route.start_slots)
 
@@ -511,7 +512,7 @@ func grab(limb: StringName, key: String, point: Vector2, contact: ContactInfo) -
 ## 고정 틱 1회. 반환: "" / "fall:<이유>" / "clear" / "unresolved" / "respawn"(추락 연출이 끝나 다시 시작).
 func step() -> String:
 	# 세션 여럿을 번갈아 돌려도(테스트·고스트) 이 문제의 벽 각도. 꺾이는 벽(docs/57)은 골반 높이의 각도
-	ClimbRules.wall_deg = route.body_angle(body.pos.y)
+	ClimbRules.wall_deg = route.body_angle_at(body.pos)
 	if halted != &"":
 		return ""
 	if selecting:

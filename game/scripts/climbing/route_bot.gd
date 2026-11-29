@@ -33,6 +33,7 @@ static func run(p_route: RouteDef, moves: Array = []) -> RouteBot:
 	var bot := RouteBot.new()
 	bot.route = p_route
 	ClimbRules.wall_deg = p_route.wall_deg
+	Terrain.current = p_route.terrain
 	bot._play(moves if not moves.is_empty() else p_route.intended_moves)
 	return bot
 
@@ -139,7 +140,7 @@ func _on_platform() -> bool:
 
 
 func _tick() -> bool:
-	ClimbRules.wall_deg = route.body_angle(body.pos.y)  # 꺾이는 벽(docs/57)은 골반 높이(가슴이 누운 벽이면 그쪽)의 각도
+	ClimbRules.wall_deg = route.body_angle_at(body.pos)  # 꺾이는 벽(docs/57)은 골반 높이(가슴이 누운 벽이면 그쪽)의 각도
 	ticks += 1
 	var outcome := rules.tick(body, attached, endpoints, _on_platform(), moving, intents, hints)
 	phase_ticks[rules.phase_name()] += 1

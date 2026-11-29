@@ -70,23 +70,60 @@ static func direction_ok(pelvis: Vector2, angle_deg: float, limb: StringName, po
 
 
 ## 깊이 차(골반 Z − 말단 Z)가 dz일 때의 벽면 2D 거리 범위.
+## 지형(2026-11-29)으로 범위가 0을 걸치거나(혹 위 홀드: 골반과 같은 깊이) 음수일 수 있다: 가장 멀리는 |dz|가 가장 작을 때,
+## 가장 가까이는 |dz|가 가장 클 때. 둘 다 양수면 예전과 같다(dz_min, dz_max).
 static func planar_range(limb: StringName, dz_min: float, dz_max: float) -> Vector2:
 	var r := reach_of(limb)
-	var far := sqrt(maxf(r.y * r.y - dz_min * dz_min, 0.0))
-	var near := sqrt(maxf(r.x * r.x - dz_max * dz_max, 0.0))
+	if dz_min >= 0.0:  # 지형 없는 보통 경우(예전 식 그대로, 뜨거운 길)
+		return Vector2(sqrt(maxf(r.x * r.x - dz_max * dz_max, 0.0)), sqrt(maxf(r.y * r.y - dz_min * dz_min, 0.0)))
+	var dz_far := clampf(0.0, dz_min, dz_max)
+	var dz_near := maxf(absf(dz_min), absf(dz_max))
+	var far := sqrt(maxf(r.y * r.y - dz_far * dz_far, 0.0))
+	var near := sqrt(maxf(r.x * r.x - dz_near * dz_near, 0.0))
 	return Vector2(near, far)
 
 
-## 접점 말단의 깊이 차 범위(골반 깊이 범위 − 접촉면 깊이).
-static func contact_dz_range() -> Vector2:
-	return Tuning.PELVIS_DEPTH_RANGE - Vector2.ONE * Tuning.CONTACT_DEPTH
+## 홀드 접촉면 깊이: 지형(Terrain.current)만큼 나오거나 들어간다(2026-11-29). 지형이 없으면 CONTACT_DEPTH.
+static func contact_depth(point: Vector2) -> float:
+	if Terrain.current.is_empty():  # 뜨거운 길(자세 탐색): 지형 없으면 함수 호출 없이
+		return Tuning.CONTACT_DEPTH
+	return Tuning.CONTACT_DEPTH + Terrain.depth(point)
+
+
+## 접점 하나가 허락하는 골반(관절) 깊이의 아래 끝. c = 접촉면 깊이 − 관절 깊이 오프셋, d = 벽면 거리, r = (최소, 최대) 길이.
+## 몸이 접점보다 벽에서 먼 쪽(c + √(rmin² − d²))만 보던 것을, 지형이 있으면 d ≥ rmin일 때 몸이 접점보다 벽에 가까운 쪽(c − √(rmax² − d²))까지 연다:
+## 큰 혹 꼭대기 홀드는 옆에 선 몸보다 앞으로 나온다(2026-11-29). 지형이 없으면 예전 식 그대로.
+static func _depth_lo(c: float, d: float, r: Vector2) -> float:
+	if d >= r.x and not Terrain.current.is_empty():
+		return c - sqrt(maxf(r.y * r.y - d * d, 0.0))
+	return c + sqrt(maxf(r.x * r.x - d * d, 0.0))
+
+
+## 골반 깊이 범위: 몸 아래 지형만큼 밀린다(몸이 혹을 뚫지 않음, 움푹한 곳에는 들어간다).
+static func pelvis_range(pelvis: Vector2) -> Vector2:
+	if Terrain.current.is_empty():
+		return Tuning.PELVIS_DEPTH_RANGE
+	return Tuning.PELVIS_DEPTH_RANGE + Vector2.ONE * Terrain.body_depth(pelvis)
+
+
+static func pelvis_preferred(pelvis: Vector2) -> float:
+	if Terrain.current.is_empty():
+		return Tuning.PELVIS_DEPTH_PREFERRED
+	return Tuning.PELVIS_DEPTH_PREFERRED + Terrain.body_depth(pelvis)
+
+
+## 접점 말단의 깊이 차 범위(골반 깊이 범위 − 접촉면 깊이). 인자가 없으면 평면 기준(지형 표본이 NAN이라 0).
+static func contact_dz_range(pelvis := Vector2(NAN, NAN), point := Vector2(NAN, NAN)) -> Vector2:
+	if Terrain.current.is_empty():
+		return Tuning.PELVIS_DEPTH_RANGE - Vector2.ONE * Tuning.CONTACT_DEPTH
+	return pelvis_range(pelvis) - Vector2.ONE * contact_depth(point)
 
 
 ## 한 접점 슬롯이 현재 골반·회전에서 방향·3D 거리 조건을 만족하는지(골반 깊이 범위 중 어딘가에서).
 static func can_reach(pelvis: Vector2, angle_deg: float, limb: StringName, slot: Vector2, yaw_deg: float = 0.0) -> bool:
 	if not direction_ok(pelvis, angle_deg, limb, slot, yaw_deg):
 		return false
-	var dz := contact_dz_range() + Vector2.ONE * joint_depth_offset(limb, yaw_deg)
+	var dz := contact_dz_range(pelvis, slot) + Vector2.ONE * joint_depth_offset(limb, yaw_deg)
 	var pr := planar_range(limb, dz.x, dz.y)
 	var d := limb_distance(pelvis, angle_deg, limb, slot, yaw_deg)
 	return d >= pr.x - Tuning.DISTANCE_EPSILON and d <= pr.y + Tuning.DISTANCE_EPSILON
@@ -98,23 +135,26 @@ static func body_depth(pelvis: Vector2, angle_deg: float, attached: Dictionary, 
 	var r := body_depth_range(pelvis, angle_deg, attached, yaw_deg)
 	if not r.is_finite():
 		return NAN
-	return clampf(Tuning.PELVIS_DEPTH_PREFERRED, r.x, r.y)
+	return clampf(pelvis_preferred(pelvis), r.x, r.y)
 
 
 ## 붙은 접점이 모두 3D 길이 범위 안에 드는 골반 깊이 구간 [lo, hi]. 없으면 (NAN, NAN).
 ## 판정은 body_depth(선호 깊이로 자른 값)를 쓰고, 표현(ClimberPose)은 이 구간 안에서 해부학적으로 가능한 깊이를 고른다.
 static func body_depth_range(pelvis: Vector2, angle_deg: float, attached: Dictionary, yaw_deg: float = 0.0) -> Vector2:
-	var lo := Tuning.PELVIS_DEPTH_RANGE.x
-	var hi := Tuning.PELVIS_DEPTH_RANGE.y
+	var flat := Terrain.current.is_empty()
+	var pr0 := Tuning.PELVIS_DEPTH_RANGE if flat else pelvis_range(pelvis)
+	var lo := pr0.x
+	var hi := pr0.y
 	for limb in attached:
 		var d := limb_distance(pelvis, angle_deg, limb, attached[limb], yaw_deg)
+		var cd := Tuning.CONTACT_DEPTH if flat else contact_depth(attached[limb])
 		var r := reach_of(limb)
 		if d > r.y + Tuning.DISTANCE_EPSILON:
 			return Vector2(NAN, NAN)
 		# 관절 깊이 = 골반 깊이 + 관절 깊이 오프셋이므로 요구 골반 깊이에서 오프셋을 뺀다
 		var off := joint_depth_offset(limb, yaw_deg)
-		hi = minf(hi, Tuning.CONTACT_DEPTH + sqrt(maxf(r.y * r.y - d * d, 0.0)) - off)
-		lo = maxf(lo, Tuning.CONTACT_DEPTH + sqrt(maxf(r.x * r.x - d * d, 0.0)) - off)
+		hi = minf(hi, cd + sqrt(maxf(r.y * r.y - d * d, 0.0)) - off)
+		lo = maxf(lo, _depth_lo(cd - off, d, r))
 	if lo > hi + Tuning.DISTANCE_EPSILON:
 		return Vector2(NAN, NAN)
 	return Vector2(lo, maxf(lo, hi))
@@ -144,8 +184,8 @@ static func clamp_endpoint(pelvis: Vector2, angle_deg: float, limb: StringName, 
 	var target_a := prev_a
 	if v.length() > 0.001:
 		target_a = clampf(prev_a + wrapf(limb_angle(pelvis, angle_deg, limb, requested, yaw_deg) - prev_a, -180.0, 180.0), rng.x, rng.y)
-	var lift := Tuning.CONTACT_DEPTH + Tuning.FREE_ENDPOINT_LIFT
-	var free_dz := Tuning.PELVIS_DEPTH_PREFERRED - lift + joint_depth_offset(limb, yaw_deg)
+	var lift := contact_depth(requested) + Tuning.FREE_ENDPOINT_LIFT
+	var free_dz := pelvis_preferred(pelvis) - lift + joint_depth_offset(limb, yaw_deg)
 	var pr := planar_range(limb, free_dz, free_dz)
 	var r := clampf(v.length(), maxf(pr.x, 0.02), pr.y)
 	var s := side_sign(limb)
@@ -262,6 +302,7 @@ static func _search_context(attached: Dictionary, feet: Array, profile: Dictiona
 	var signs: Array[float] = []
 	var prefs: Array[float] = []
 	var maxes: Array[float] = []
+	var cdepths: Array[float] = []  # 접촉면 깊이(지형)
 	for limb in attached:
 		offsets.append(joint_offset(limb, yaw_deg))
 		doffs.append(joint_depth_offset(limb, yaw_deg))
@@ -270,17 +311,21 @@ static func _search_context(attached: Dictionary, feet: Array, profile: Dictiona
 		signs.append(side_sign(limb))
 		prefs.append(float(profile.get(limb, default_pref(limb))))
 		maxes.append(reach_of(limb).y)
+		cdepths.append(contact_depth(attached[limb]))
 	# 활성 말단 의도: 관절에서 요청 목표까지가 현재 3D 도달 가능 2D 범위를 벗어난 만큼을 오차로
 	var i_offsets: Array[Vector2] = []
 	var i_doffs: Array[float] = []
 	var i_targets: Array[Vector2] = []
 	var i_ranges: Array[Vector2] = []
 	var i_lengths: Array[float] = []
+	var i_cdepths: Array[float] = []
+	var pref_now := pelvis_preferred(Vector2(start.x, start.y))
 	for limb in intents:
 		i_offsets.append(joint_offset(limb, yaw_deg))
 		i_doffs.append(joint_depth_offset(limb, yaw_deg))
 		i_targets.append(intents[limb])
-		var dz := Tuning.PELVIS_DEPTH_PREFERRED - Tuning.CONTACT_DEPTH + i_doffs[-1]
+		i_cdepths.append(contact_depth(intents[limb]))
+		var dz := pref_now - i_cdepths[-1] + i_doffs[-1]
 		i_ranges.append(planar_range(limb, dz, dz))
 		i_lengths.append(reach_of(limb).y)
 	# 하중 대체 항의 지지 X 범위: StandUp이면 올린 발, 아니면 지지 발들의 X 범위
@@ -295,7 +340,7 @@ static func _search_context(attached: Dictionary, feet: Array, profile: Dictiona
 			if kinds[i] == 1:
 				load_lo = minf(load_lo, slots[i].x - Tuning.LOAD_PROXY_MARGIN)
 				load_hi = maxf(load_hi, slots[i].x + Tuning.LOAD_PROXY_MARGIN)
-	return {"offsets": offsets, "doffs": doffs, "i_doffs": i_doffs, "slots": slots, "kinds": kinds, "signs": signs, "prefs": prefs, "maxes": maxes,
+	return {"offsets": offsets, "doffs": doffs, "i_doffs": i_doffs, "cdepths": cdepths, "i_cdepths": i_cdepths, "flat": Terrain.current.is_empty(), "slots": slots, "kinds": kinds, "signs": signs, "prefs": prefs, "maxes": maxes,
 		"i_offsets": i_offsets, "i_targets": i_targets, "i_ranges": i_ranges, "i_lengths": i_lengths,
 		"load_lo": load_lo, "load_hi": load_hi,
 		"start": start, "lat": lateral_target, "lat_w": lateral_weight}
@@ -308,9 +353,15 @@ static func _candidate_cost(p: Vector2, a: float, ctx: Dictionary) -> float:
 	var rad := deg_to_rad(a)
 	var cs := cos(rad)
 	var sn := sin(rad)
+	var flat: bool = ctx.flat  # 지형 없음: 뜨거운 길이라 함수 호출 없이 예전 식 그대로(2026-11-29 판단 비용 27 → 35ms였다)
 	var lo := Tuning.PELVIS_DEPTH_RANGE.x
 	var hi := Tuning.PELVIS_DEPTH_RANGE.y
+	if not flat:
+		var prange := pelvis_range(p)
+		lo = prange.x
+		hi = prange.y
 	var pref_cost := 0.0
+	var cdepths: Array[float] = ctx.cdepths
 	var offsets: Array[Vector2] = ctx.offsets
 	var doffs: Array[float] = ctx.doffs
 	var slots: Array[Vector2] = ctx.slots
@@ -332,8 +383,12 @@ static func _candidate_cost(p: Vector2, a: float, ctx: Dictionary) -> float:
 		var r := _arm if hand else _leg
 		if d > r.y + Tuning.DISTANCE_EPSILON:
 			return INF
-		hi = minf(hi, Tuning.CONTACT_DEPTH + sqrt(maxf(r.y * r.y - d * d, 0.0)) - doffs[i])
-		lo = maxf(lo, Tuning.CONTACT_DEPTH + sqrt(maxf(r.x * r.x - d * d, 0.0)) - doffs[i])
+		if flat:
+			hi = minf(hi, Tuning.CONTACT_DEPTH + sqrt(maxf(r.y * r.y - d * d, 0.0)) - doffs[i])
+			lo = maxf(lo, Tuning.CONTACT_DEPTH + sqrt(maxf(r.x * r.x - d * d, 0.0)) - doffs[i])
+		else:
+			hi = minf(hi, cdepths[i] + sqrt(maxf(r.y * r.y - d * d, 0.0)) - doffs[i])
+			lo = maxf(lo, _depth_lo(cdepths[i] - doffs[i], d, r))
 		# 선호 자세는 붙은 모든 팔다리에 적용한다. 지지에서 빠진 높은 발도 포함해야
 		# 고관절을 발 아래로 내려 다리 비용을 없애는 거짓 해(골반 하강)가 생기지 않는다(docs/23).
 		var e := (d - prefs[i]) / maxes[i]
@@ -346,6 +401,7 @@ static func _candidate_cost(p: Vector2, a: float, ctx: Dictionary) -> float:
 	var i_targets: Array[Vector2] = ctx.i_targets
 	var i_ranges: Array[Vector2] = ctx.i_ranges
 	var i_lengths: Array[float] = ctx.i_lengths
+	var i_cdepths: Array[float] = ctx.i_cdepths
 	var ilo := lo
 	var ihi := hi
 	for i in i_offsets.size():
@@ -359,8 +415,8 @@ static func _candidate_cost(p: Vector2, a: float, ctx: Dictionary) -> float:
 		# 요청 목표를 접점으로 더했을 때 필요한 골반 깊이(공통 깊이 충돌 유도)
 		var lr := i_lengths[i]
 		var rmin := (_arm if i_lengths[i] < 0.9 else _leg).x
-		ihi = minf(ihi, Tuning.CONTACT_DEPTH + sqrt(maxf(lr * lr - d * d, 0.0)) - i_doffs[i])
-		ilo = maxf(ilo, Tuning.CONTACT_DEPTH + sqrt(maxf(rmin * rmin - d * d, 0.0)) - i_doffs[i])
+		ihi = minf(ihi, i_cdepths[i] + sqrt(maxf(lr * lr - d * d, 0.0)) - i_doffs[i])
+		ilo = maxf(ilo, i_cdepths[i] + sqrt(maxf(rmin * rmin - d * d, 0.0)) - i_doffs[i] if flat else _depth_lo(i_cdepths[i] - i_doffs[i], d, Vector2(rmin, lr)))
 	if ilo > ihi:
 		var c := (ilo - ihi) / Tuning.CHANGE_POS_SCALE
 		intent_cost += c * c

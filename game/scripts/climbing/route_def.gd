@@ -348,6 +348,11 @@ func body_angle(pelvis_y: float) -> float:
 	return c if c < a and c < 0.0 else a
 
 
+## 몸이 받는 벽 각도에 지형 경사를 더한 것(2026-11-29): 혹 아랫면(위로 갈수록 나옴)은 더 가파르고 윗면은 누운 벽처럼.
+func body_angle_at(pelvis: Vector2) -> float:
+	return body_angle(pelvis.y) + Terrain.body_slope_deg_of(terrain, pelvis)
+
+
 ## 벽면 높이 y(판정 좌표)의 벽 각도(도). 구간 경계 ±WALL_BLEND 안은 smoothstep으로 섞는다. 구간이 없으면 wall_deg.
 func angle_at(y: float) -> float:
 	if wall_sections.is_empty():

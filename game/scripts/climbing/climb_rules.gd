@@ -294,8 +294,10 @@ func _apply_fatigue(result: Dictionary, attached: Dictionary, platform: bool, mo
 		if attached.has(foot):
 			var w := foot_weight(body.pos, body.angle, body.yaw, foot, attached[foot]) if body != null else 1.0
 			var share := float(contact_meta[foot].foot_share) if contact_meta.has(foot) else 1.0  # 작은 발판 0.85(작업 4)
-			foot_support += ((1.0 - Tuning.FOOT_LOAD_BLEND) + Tuning.FOOT_LOAD_BLEND * w) * share
-	foot_support *= cos(deg_to_rad(clampf(wall_deg, 0.0, 90.0)))  # 기운 벽: 발이 받는 몫이 줄어 손이 더 지친다(45°면 두 발 1.41 → 쉬지 못함). 누운 벽은 줄지 않는다
+			var part := ((1.0 - Tuning.FOOT_LOAD_BLEND) + Tuning.FOOT_LOAD_BLEND * w) * share
+			foot_support += part if Terrain.current.is_empty() or body == null else part * foot_angle_factor(attached[foot], body.pos)
+	if Terrain.current.is_empty() or body == null:
+		foot_support *= cos(deg_to_rad(clampf(wall_deg, 0.0, 90.0)))  # 기운 벽: 발이 받는 몫이 줄어 손이 더 지친다(45°면 두 발 1.41 → 쉬지 못함). 누운 벽은 줄지 않는다
 	if resting_on_wall():  # 누운 벽에 기대 있으면 벽이 몸을 받친다: 두 발로 선 만큼(하중이 0이라 발 몫도 0으로 쳐 손이 빨리 지쳤다, 2026-11-28)
 		foot_support = maxf(foot_support, 2.0)
 	var strain := barn_strain(result)
@@ -413,6 +415,12 @@ static func apply_level(r: ClimbRules, level: String) -> void:
 ## 않은데 떨어지지 않는다"). 두 손을 모두 놓으면 바닥 발판 위에서도 지지 없음(GRACE) → 떨어진다.
 static func platform_holds(platform: bool, attached: Dictionary) -> bool:
 	return platform and (attached.has(PoseSolver.LH) or attached.has(PoseSolver.RH))
+
+
+## 발 하나가 받는 몫의 벽 각도 배율(지형, 2026-11-29): 몸 각도에서 몸 아래 지형 경사를 빼고 발 자리 경사를 더한 각도의 cos(0~90°).
+## 혹 윗면에 디딘 발은 누운 벽처럼 많이 받치고, 아랫면은 덜 받친다. 지형이 없으면 몸 각도 그대로(합친 뒤 한 번 곱하던 것과 같다).
+static func foot_angle_factor(foot: Vector2, pelvis: Vector2) -> float:
+	return cos(deg_to_rad(clampf(wall_deg - Terrain.body_slope_deg(pelvis) + Terrain.slope_deg(foot), 0.0, 90.0)))
 
 
 ## 벽면 안으로 끌어내리는 무게(체중 비율): 수직·기운 벽은 cos, 누운 벽은 cos − 마찰 × sin(무게가 벽을 눌러 붙잡힘), 0 이상.

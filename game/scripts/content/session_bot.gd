@@ -397,7 +397,7 @@ func _measure_pending(pose: Array, held: Dictionary) -> void:
 
 ## 그 자세에서 limb이 point를 잡을 때 더 뻗을 수 있는 거리(m). PoseSolver.can_reach의 최대 거리 조건과 같은 식.
 static func reach_margin(pelvis: Vector2, angle: float, yaw: float, limb: StringName, point: Vector2) -> float:
-	var dz := PoseSolver.contact_dz_range() + Vector2.ONE * PoseSolver.joint_depth_offset(limb, yaw)
+	var dz := PoseSolver.contact_dz_range(pelvis, point) + Vector2.ONE * PoseSolver.joint_depth_offset(limb, yaw)
 	var far := PoseSolver.planar_range(limb, dz.x, dz.y).y
 	return far - PoseSolver.limb_distance(pelvis, angle, limb, point, yaw)
 
