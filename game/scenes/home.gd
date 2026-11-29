@@ -62,7 +62,7 @@ var choosing_level := false  # 난이도(초급·중급) 고르기 창. 처음 �
 const LEVEL_INFO := {
 	"beginner": {"name": "초급", "desc": ["떨어지기 전 버틸 시간 10배", "어떻게 버틸지 화면에 안내", "위험 게이지 눌러 자동 도움 3번"]},
 	"advanced": {"name": "고급", "desc": ["경고·알림이 없어요", "손 게이지와 몸의 균형만 보고", "스스로 판단해요"]},
-	"intermediate": {"name": "중급", "desc": ["경고와 안내를 보여 줘요", "손을 다 놓으면 1.5초 뒤 떨어져요", "손에 익은 분께"]},
+	"intermediate": {"name": "중급", "desc": ["경고와 안내를 보여 줘요", "손을 다 놓으면 1.5초 뒤 떨어짐", "손에 익은 분께"]},
 }
 
 
@@ -155,7 +155,7 @@ func _draw_modals(size: Vector2) -> void:
 		return
 	var r: RouteDef = game.index.route(wipe_ask)
 	draw_string(font_b, Vector2(x, p.position.y + 64 * k), "%s 기록을 지울까요?" % (_route_name(r) if r != null else wipe_ask), HORIZONTAL_ALIGNMENT_LEFT, tw, int(30 * k), CHALK)
-	draw_multiline_string(font, Vector2(x, p.position.y + 114 * k), "완등·최고 점수·최고 시간·고스트·떨어진 횟수가 지워져요. 플래시에 다시 도전할 수 있어요.\n이 문제 완등이 지워져서 다음 등급이 다시 잠길 수 있어요.", HORIZONTAL_ALIGNMENT_LEFT, tw, int(21 * k), 4, Color.WHITE)
+	draw_multiline_string(font, Vector2(x, p.position.y + 114 * k), "완등·점수·시간·고스트·추락 기록을 지워요.\n다음 등급이 다시 잠길 수 있어요.", HORIZONTAL_ALIGNMENT_LEFT, tw, int(21 * k), 4, Color.WHITE)
 	_button(Rect2(Vector2(p.get_center().x - 260 * k, p.end.y - 90 * k), Vector2(240, 64) * k), "지우기", "wipe_yes", wipe_ask, 24, true)
 	_button(Rect2(Vector2(p.get_center().x + 20 * k, p.end.y - 90 * k), Vector2(240, 64) * k), "취소", "wipe_no", "", 24)
 
@@ -243,7 +243,7 @@ func _do(action: String, arg: String) -> void:
 			return
 		"play_mine":
 			if not game.play_custom(arg):
-				make_msg = "이 문제는 아직 올라 볼 수 없어요(만들기 화면의 [점검]에서 고칠 것을 확인해 주세요)"
+				make_msg = "만들기의 [점검]에서 고칠 곳을 고치세요"
 		"mine_delete_ask":
 			mine_delete = arg
 		"mine_delete_yes":
@@ -362,7 +362,7 @@ func _draw_level_choice(size: Vector2) -> void:
 	var cur: String = game.progress.level
 	var title := "난이도를 골라 주세요" if cur == "" else "난이도 바꾸기"
 	draw_string(font_b, Vector2(0, size.y * 0.5 - 250 * k), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(44 * k), CHALK)
-	draw_string(font, Vector2(0, size.y * 0.5 - 200 * k), "언제든 오른쪽 위 [난이도]에서 바꿀 수 있어요", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * k), DIM)
+	draw_string(font, Vector2(0, size.y * 0.5 - 200 * k), "오른쪽 위 [난이도]에서 바꿔요", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * k), DIM)
 	var cw := 420.0 * k
 	var ch := 300.0 * k
 	var gap := 40.0 * k
@@ -610,7 +610,7 @@ func _draw_views(size: Vector2) -> void:
 		var on: bool = tech_view == v[0]
 		_button(Rect2(Vector2(x, 116 * k), Vector2(w, 52 * k)), v[1], "view", v[0], 22, on)
 		x += w + 12 * k
-	var hint: String = {"dict": "기술이나 홀드를 고르면 오른쪽에 그림으로 보여요"}.get(tech_view, "순서대로 따라 하며 배워요")
+	var hint: String = {"dict": "기술이나 홀드를 고르세요"}.get(tech_view, "순서대로 따라 하세요")
 	draw_string(font, Vector2(x + 12 * k, 145 * k), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * k), DIM)
 
 
@@ -625,7 +625,7 @@ func _draw_courses(size: Vector2) -> void:
 	if tech.is_empty():
 		return
 	var y := 184 * k + ch + 50 * k
-	draw_string(font, Vector2(60 * k, y - 14 * k), "기술 수업 · 먼저 기술 없이 해 보고, 기술을 써서 다시 해요", HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k), CREAM)
+	draw_string(font, Vector2(60 * k, y - 14 * k), "기술 수업 · 기술 없이 한 번, 기술로 한 번", HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k), CREAM)
 	var tw := (size.x - 120 * k - (tech.size() - 1) * 14 * k) / tech.size()
 	for i in tech.size():
 		_draw_course_card(Rect2(Vector2(60 * k + i * (tw + 14 * k), y), Vector2(tw, ch)), tech[i])
@@ -751,7 +751,7 @@ func _draw_course_card(r: Rect2, c: Dictionary, n := 0) -> void:
 	draw_string(font, Vector2(x, r.position.y + 140 * k), _course_progress(c), HORIZONTAL_ALIGNMENT_LEFT, w, int(21 * k), CREAM)
 	if c.kind == "button":
 		var open := progress.tutorial_done(c.tutorial)
-		var t := "✓ 버튼 열림" if open else "버튼 잠김 · 튜토리얼을 마치면 열려요"
+		var t := "✓ 버튼 열림" if open else "튜토리얼을 마치면 열려요"
 		if not open:
 			_lock(Vector2(x + 8 * k, r.position.y + 166 * k), DIM)
 		draw_string(font, Vector2(x + (0.0 if open else 26 * k), r.position.y + 174 * k), t, HORIZONTAL_ALIGNMENT_LEFT, w, int(19 * k), CREAM if open else DIM)
@@ -884,7 +884,7 @@ func _draw_make(size: Vector2) -> void:
 		_draw_browse(size, Vector2(x, y))
 		return
 	_button(Rect2(Vector2(x, y), Vector2(240, 64) * k), "+ 새 문제", "edit", "", 26, true)
-	_text(Vector2(x + 270 * k, y + 40 * k), "벽에 홀드를 놓아 문제를 만들고 직접 올라 봐요. 인터넷 없이 이 기기에 저장돼요.", 19, DIM)
+	_text(Vector2(x + 270 * k, y + 40 * k), "홀드를 놓아 문제를 만들고 올라 보세요.", 19, DIM)
 	y += 124 * k
 	_text(Vector2(x, y), "내 문제", 26, CREAM)
 	y += 20 * k
@@ -913,7 +913,7 @@ func _draw_make(size: Vector2) -> void:
 		var box := Rect2(Vector2(size.x * 0.5 - 300 * k, size.y * 0.5 - 110 * k), Vector2(600, 220) * k)
 		_buttons = []
 		_panel(box)
-		_text(box.position + Vector2(30, 60) * k, "이 문제를 지울까요? 되돌릴 수 없어요.", 24, Color.WHITE)
+		_text(box.position + Vector2(30, 60) * k, "지울까요? 되돌릴 수 없어요.", 24, Color.WHITE)
 		_button(Rect2(box.position + Vector2(30, 130) * k, Vector2(250, 60) * k), "지우기", "mine_delete_yes", mine_delete, 24, true)
 		_button(Rect2(box.position + Vector2(320, 130) * k, Vector2(250, 60) * k), "그만두기", "mine_delete_no", "", 24)
 
@@ -922,7 +922,7 @@ func _draw_browse(size: Vector2, at: Vector2) -> void:
 	var x := at.x
 	var y := at.y
 	if not game.share().enabled():
-		_text(Vector2(x, y + 40 * k), "공유 서버가 아직 준비되지 않았어요.", 22, DIM)
+		_text(Vector2(x, y + 40 * k), "공유 서버 준비 중이에요.", 22, DIM)
 		return
 	for s in [["stars", "별 많은 순"], ["new", "최신"]]:
 		_button(Rect2(Vector2(x, y), Vector2(150, 48) * k), s[1], "browse_sort", s[0], 19, browse_sort == s[0])
@@ -962,7 +962,7 @@ func _draw_browse(size: Vector2, at: Vector2) -> void:
 func _draw_input(size: Vector2) -> void:
 	var box := Rect2(Vector2(size.x * 0.5 - 340 * k, 240 * k), Vector2(680, 250) * k)
 	_panel(box)
-	_text(box.position + Vector2(30, 50) * k, "공유 코드 6글자를 넣어 주세요" if input_mode == "code" else "별명(최대 12자)", 22, Color.WHITE)
+	_text(box.position + Vector2(30, 50) * k, "공유 코드 6글자를 넣으세요" if input_mode == "code" else "별명(최대 12자)", 22, Color.WHITE)
 	_input_edit.position = box.position + Vector2(30, 80) * k
 	_input_edit.size = Vector2(620, 60) * k
 	_button(Rect2(box.position + Vector2(30, 170) * k, Vector2(290, 56) * k), "열기" if input_mode == "code" else "바꾸기", "input_go", "", 22, true)
@@ -996,12 +996,12 @@ func _input_go() -> void:
 		if game.get_flow().set_nickname(t):
 			_close_input()
 		else:
-			make_msg = "별명에 쓸 수 없는 말이 있거나 비어 있어요"
+			make_msg = "다른 별명을 넣으세요"
 		queue_redraw()
 		return
 	var code := ShareCode.normalize(t)
 	if not ShareCode.is_valid(code):
-		make_msg = "코드는 6글자예요(0·O·1·I는 쓰지 않아요)"
+		make_msg = "코드 6글자를 넣으세요(0·O·1·I 없음)"
 		queue_redraw()
 		return
 	_fetch_and_play(code)
@@ -1045,13 +1045,13 @@ func _fetch_and_play(code: String) -> void:
 		queue_redraw()
 		return
 	if res.rows.is_empty():
-		make_msg = "그 코드의 문제를 찾지 못했어요"
+		make_msg = "없는 코드예요"
 		queue_redraw()
 		return
 	var row: Dictionary = res.rows[0]
 	var data = row.get("data")
 	if not data is Dictionary or SharedRoutes.too_new(data):
-		make_msg = "앱을 업데이트해 주세요(더 새 판의 문제예요)"
+		make_msg = "앱을 업데이트하세요"
 		queue_redraw()
 		return
 	var meta := {"id": str(row.get("id", "")), "code": code, "name": str(row.get("name", "")), "grade": str(row.get("grade", "")),
@@ -1175,12 +1175,12 @@ func _lock(c: Vector2, col: Color) -> void:
 
 ## 화면 표시 켜고 끄기. 난이도와 상관없이 여기서만 정한다(2026-11-19 사용자).
 const DISPLAY_ROWS := [
-	["balance", "무게중심", "몸 가운데 점과 늘어진 줄, 딛은 발 아래 받침을 보여 줘요. 점의 줄이 두 발 위에 떨어지면 초록(가만히 있으면 손 힘이 차요), 아니면 노랑(손 힘이 빠져요), 위험하면 주황."],
-	["balance_hint", "몸 옮길 쪽 안내", "무게중심이 노랑일 때 몸을 옮길 쪽 화살표와 한 줄 안내를 보여 줘요. 무게중심을 켰을 때만 보여요."],
-	["ghost", "내 최고 기록 고스트", "그 문제를 가장 빨리 오른 내 기록이 흰 막대 사람으로 같이 올라요. 도움 없이 깬 기록만 남아요."],
-	["ai_ghost", "AI 고스트", "AI(검사 봇)가 정답 순서로 오른 기록이 하늘색 막대 사람으로 같이 올라요. 길을 미리 보여 주니 스스로 읽고 싶으면 꺼 두세요."],
-	["dev_info", "개발 정보 보이기", "플레이 화면 아래에 FPS·화면 크기·패드 크기 같은 개발용 글자를 보여 줘요. 보통은 꺼 두세요."],
-	["loads", "팔다리 힘 분포", "팔다리를 막대로 그리고 그 손발이 받치는 몸무게 몫(%)으로 색을 입혀요. 회색 → 초록 → 노랑 → 빨강일수록 많이 받쳐요. 몫이 큰 손발을 떼면 다른 손발이 그만큼 더 받쳐야 해요."],
+	["balance", "무게중심", "몸 가운데 점이 두 발 위면 초록(손 힘이 차요), 아니면 노랑, 위험하면 주황."],
+	["balance_hint", "몸 옮길 쪽 안내", "노랑일 때 몸을 옮길 쪽을 화살표로 보여 줘요."],
+	["ghost", "내 최고 기록 고스트", "내 가장 빠른 기록이 흰 막대 사람으로 같이 올라요."],
+	["ai_ghost", "AI 고스트", "AI가 정답 순서로 하늘색 막대 사람으로 같이 올라요."],
+	["dev_info", "개발 정보 보이기", "FPS 같은 개발용 글자를 보여 줘요."],
+	["loads", "팔다리 힘 분포", "손발이 받치는 몸무게를 색으로(빨강일수록 많이)."],
 ]
 
 
@@ -1238,12 +1238,12 @@ func _draw_control_settings(at: Vector2, w: float) -> void:
 		draw_string(font_m, Vector2(r.position.x, _baseline(r, 22, font_m)), "휴대폰 기울이기", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(22 * k), DIM)
 	y += 64 * k
 	if not sensor:
-		draw_string(font, Vector2(x, y + 30 * k), "이 기기는 기울기 센서가 없어요", HORIZONTAL_ALIGNMENT_LEFT, w, int(18 * k), Color("ff9a7a"))
+		draw_string(font, Vector2(x, y + 30 * k), "기울기 센서가 없는 기기예요", HORIZONTAL_ALIGNMENT_LEFT, w, int(18 * k), Color("ff9a7a"))
 		y += 36 * k
 	if not tilt:
-		draw_multiline_string(font, Vector2(x, y + 34 * k), "네 패드 사이 가운데를 끌어서 몸(무게중심)을 옮겨요.", HORIZONTAL_ALIGNMENT_LEFT, w, int(17 * k), 2, DIM)
+		draw_multiline_string(font, Vector2(x, y + 34 * k), "패드 사이 가운데를 끌어 몸을 옮기세요.", HORIZONTAL_ALIGNMENT_LEFT, w, int(17 * k), 2, DIM)
 		return
-	draw_multiline_string(font, Vector2(x, y + 34 * k), "좌우로 기울이면 몸이 좌우로, 위쪽을 앞으로 숙이면 위로 가요. 기울인 동안만 옮기고, 문제를 시작할 때마다 그때 기울기를 0으로 잡아요.", HORIZONTAL_ALIGNMENT_LEFT, w, int(17 * k), 3, DIM)
+	draw_multiline_string(font, Vector2(x, y + 34 * k), "폰을 기울이는 쪽으로 몸이 가요. 시작할 때 기울기가 0이에요.", HORIZONTAL_ALIGNMENT_LEFT, w, int(17 * k), 3, DIM)
 	y += 100 * k
 	var sens := int(p.control_get("tilt_sens"))
 	var dead := float(p.control_get("tilt_dead"))
@@ -1438,4 +1438,4 @@ func _draw_look(size: Vector2) -> void:
 		y += 76 * k
 	_button(Rect2(Vector2(x + 150 * k, y + 20 * k), Vector2(200, 60) * k), "저장", "look_save", "", 24, true)
 	_button(Rect2(Vector2(x + 370 * k, y + 20 * k), Vector2(200, 60) * k), "취소", "look_cancel", "", 24)
-	draw_string(font, Vector2(x, y + 130 * k), "남성은 기본 착장 한 벌이에요. 옷 갈아입기는 지금 여성 캐릭터만 돼요.", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), DIM)
+	draw_string(font, Vector2(x, y + 130 * k), "옷 바꾸기는 여성 캐릭터만 돼요.", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), DIM)

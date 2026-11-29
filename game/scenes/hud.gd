@@ -207,7 +207,7 @@ func draw_pause(ci: CanvasItem, size: Vector2, k: float, prepare_left: float, ha
 		var num := str(ceili(prepare_left))
 		var fs := int(84 * k)
 		ci.draw_string(font_b, Vector2(c.x - r, c.y + fs * 0.35), num, HORIZONTAL_ALIGNMENT_CENTER, r * 2, fs, CREAM)
-		var msg := "손가락을 패드에 편하게 올려 두세요"
+		var msg := "패드에 손가락을 올리세요"
 		var mr := Rect2(Vector2(c.x - 340 * k, c.y + r + 34 * k), Vector2(680 * k, 64 * k))
 		panel(ci, mr, k, PANEL, BORDER, 32)
 		ci.draw_string(font_b, Vector2(mr.position.x, mr.get_center().y + 10 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, int(27 * k), CREAM)
@@ -220,7 +220,7 @@ func draw_pause(ci: CanvasItem, size: Vector2, k: float, prepare_left: float, ha
 	for dx in [-9.0 * k, 9.0 * k]:
 		panel(ci, Rect2(ic + Vector2(dx - 5 * k, -15 * k), Vector2(10, 30) * k), k, GOLD, Color(0, 0, 0, 0), 3)
 	ci.draw_string(font_b, Vector2(card.position.x, card.position.y + 150 * k), "잠깐 쉬는 중", HORIZONTAL_ALIGNMENT_CENTER, card.size.x, int(44 * k), CREAM)
-	ci.draw_string(font, Vector2(card.position.x, card.position.y + 198 * k), "화면을 탭하면 3초 뒤 이어서 시작해요", HORIZONTAL_ALIGNMENT_CENTER, card.size.x, int(26 * k), MUTED)
+	ci.draw_string(font, Vector2(card.position.x, card.position.y + 198 * k), "화면을 누르면 3초 뒤 시작", HORIZONTAL_ALIGNMENT_CENTER, card.size.x, int(26 * k), MUTED)
 	var bh := 72.0 * k
 	var by := card.end.y - bh - 32 * k
 	var acts := [["이어하기", "resume", true]]

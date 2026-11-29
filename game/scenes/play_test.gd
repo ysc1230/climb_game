@@ -95,13 +95,13 @@ var _saw_danger := false    # 이번 위험을 겪었는가(끝나면 TIP_DANGER
 var _reach_fails := 0       # 이번 시도에서 "닿지 않음·체중 이동" 거부 수(TIP_BODY)
 ## 처음 한 번 안내 문구(docs/33 §5). 튜토리얼 안에서는 나오지 않는다.
 const TIPS := {
-	"caution": "노란 패드: 지금 떼면 떨어질 수 있어요",
-	"danger": "붉은 화면과 두근거림은 떨어지기 직전 신호예요. 손발을 다시 잡으면 돼요",
-	"danger_beginner": "붉은 화면과 두근거림은 떨어지기 직전 신호예요. 캐릭터 둘레 고리를 누르면 자동으로 도와줘요(3번)",
-	"recover": "버텼어요! 초록빛은 다시 안전하다는 뜻이에요",
-	"body": "패드 사이 가운데를 끌면 몸을 옮길 수 있어요",
-	"match": "두 손은 파란 홀드에만 모을 수 있어요",
-	"rescue_out": "이번 시도의 자동 도움을 다 썼어요. 떨어지면 다시 3번이 생겨요",
+	"caution": "노란 패드는 떼지 마세요",
+	"danger": "화면이 붉으면 손발을 다시 잡으세요",
+	"danger_beginner": "화면이 붉으면 캐릭터 둘레 고리를 누르세요(3번)",
+	"recover": "버텼어요! 초록이면 안전해요",
+	"body": "패드 사이 가운데를 끌어 몸을 옮기세요",
+	"match": "두 손은 파란 홀드에 모으세요",
+	"rescue_out": "자동 도움을 다 썼어요",
 }
 var _swallow := {}          # 오버레이 버튼을 누른 터치(떼기 입력도 버린다)
 
@@ -273,7 +273,7 @@ const CAM_MIN_VIEW := deg_to_rad(25.0)
 var cam_yaw := 0.0
 var cam_pitch := 0.0
 var cam_zoom := 1.0
-const CAM_HINT := "가운데를 두 손가락으로 끌면 시점이 돌아가요(벌리면 확대)"
+const CAM_HINT := "두 손가락으로 끌어 시점 돌리기 · 벌려 확대"
 
 
 ## 위쪽 줄 도움 버튼: 3번 떨어지면 [힌트], 5번이면 [시범 보기]. 튜토리얼·정답 순서 없는 문제는 없음.
@@ -342,7 +342,7 @@ func _demo_record() -> GhostTrack:
 ## 시범 보기 열기: 처음 한 번 봇으로 정답 순서를 돌려 기록을 만든다(못 깨면 버튼을 숨김). 게임은 멈춘다.
 func _demo_open() -> void:
 	if _demo_record() == null:
-		_flash("이 문제는 시범을 보여 줄 수 없어요")
+		_flash("시범이 없는 문제예요")
 		return
 	demo = _demo_cache
 	var h := HelpPicker.common_height(_fall_heights())
@@ -596,7 +596,7 @@ func _rescue() -> void:
 	elif not _safe_pose.is_empty():
 		pose = _safe_pose.duplicate(true)
 	else:
-		_flash("지금은 도울 수 있는 동작이 없어요")
+		_flash("지금은 도울 동작이 없어요")
 		return
 	pose["stamina"] = session.rules.stamina.duplicate()  # 팔 힘은 그대로(쉬는 꼼수 방지)
 	_apply(router.cancel_all())
@@ -886,7 +886,7 @@ func _draw_notice(size: Vector2, ph: int) -> void:
 	var text := ""
 	var col := UI_CHALK
 	if ph == ClimbRules.Phase.STRAINED:
-		text = "부담 큼 · 손 하중이 커요"
+		text = "손 부담 큼"
 		col = Color("f2c14e")
 	elif _notice_left > 0.0:
 		text = _notice
@@ -927,7 +927,7 @@ func _hud_tick(real_dt: float) -> void:
 ## 세션이 쌓은 안내 문구를 화면 문구로 옮기고 비운다.
 func _take_messages() -> void:
 	for m in session.messages:
-		if m == "균형이 무너지고 있어요":
+		if m == "몸을 발 위로 옮기세요":
 			continue  # 위험 경고(DangerFeedback)가 대신 알린다
 		if m in [GripCheck.MESSAGES[GripCheck.OUT_OF_REACH], GripCheck.MESSAGES[GripCheck.NEED_WEIGHT_SHIFT]]:
 			_reach_fails += 1
@@ -1081,7 +1081,7 @@ func _tutorial_tick(result: String, dt: float) -> bool:
 		_tutorial_wait = false
 		_begin_step()
 		if _tutorial_wait_next:
-			_after_reset("잘했어요. 떨어져도 처음 자세로 돌아와요", 180)
+			_after_reset("잘했어요", 180)
 		else:  # 왜 떨어졌는지 한 줄 뒤 그 단계 다시(docs/33 §3.3)
 			_after_reset(_fall_cause if _fall_cause != "" else "이 단계를 다시 해 봐요", 180)
 		_fall_cause = ""
@@ -1095,7 +1095,7 @@ func _tutorial_tick(result: String, dt: float) -> bool:
 				return false
 			var again := "이 단계를 다시 해 봐요"
 			if act == "restart" and str(tutorial.current().get("goal_event", {}).get("type", "")) == "rescue":
-				again = "패드 말고 캐릭터 둘레 고리를 눌러요"
+				again = "캐릭터 둘레 고리를 누르세요"
 			_begin_step()
 			_after_reset("" if act == "next" else again, 180)
 			return true
@@ -1478,9 +1478,9 @@ func _draw_balance() -> void:
 		return  # 위험 경고가 뜨면 안내 문구는 숨긴다(경고 문구와 겹치지 않게). 시작 루트 읽기 중에도(안내 카드와 겹침)
 	var txt := ""
 	if feet.is_empty():
-		txt = "발이 없어 팔로만 버텨요"
+		txt = "발을 디디세요"
 	elif feet.size() == 1:
-		txt = "한 발이라 팔 힘이 빨리 빠져요"
+		txt = "두 발로 디디세요"
 	elif v.state == "strain":
 		var mid: float = (float(feet[0].pos.x) + float(feet[1].pos.x)) * 0.5
 		if absf(com.x - mid) > 0.06:
@@ -1492,7 +1492,7 @@ func _draw_balance() -> void:
 			draw_colored_polygon(PackedVector2Array([to + d * 13 * ui_k, to - d * 3 * ui_k + d.orthogonal() * 10 * ui_k, to - d * 3 * ui_k - d.orthogonal() * 10 * ui_k]), col)
 			txt = "가운데를 끌어 몸을 두 발 위로"
 		else:
-			txt = "발이 멀어 팔 힘이 빠져요"
+			txt = "발을 몸 아래로"
 	if txt != "":
 		_outlined(b + Vector2(-260 * ui_k, 56 * ui_k), txt, 28, 520 * ui_k, Color(UI_CHALK, 0.97), Color(0, 0, 0, 0.75), true)
 
@@ -1760,7 +1760,7 @@ func _draw_dyno() -> void:
 			draw_arc(c, big * (z.x + z.y) * 0.5, 0, TAU, 72, Color("ffd166", 0.75 if inside else 0.5), big * (z.y - z.x), true)
 			draw_arc(c, big, 0, TAU, 72, Color(1, 1, 1, 0.8), 4 * ui_k, true)
 			draw_arc(c, maxf(big * left, 2.0), 0, TAU, 72, Color("8ee07a") if inside else Color.WHITE, 8 * ui_k, true)
-			_outlined(Vector2(c.x - 300 * ui_k, c.y - big - 24 * ui_k), "원이 노란 고리 안에 들어오면 눌러요", 30, 600 * ui_k, Color("ffd166"), Color(0, 0, 0, 0.75), true)
+			_outlined(Vector2(c.x - 300 * ui_k, c.y - big - 24 * ui_k), "원이 고리 안에 들면 누르세요", 30, 600 * ui_k, Color("ffd166"), Color(0, 0, 0, 0.75), true)
 		return
 	var pv := session.dyno_preview()
 	if pv.is_empty():
@@ -2194,7 +2194,7 @@ func _draw_hold_select(size: Vector2) -> void:
 	var hand := PoseSolver.is_hand(TechniqueJudge.limb_for(sel_tech, sel_side))
 	for t in hold_targets:
 		_draw_hold_mark(t.key, hand, t.needs_shift)
-	_outlined(Vector2(0, size.y - 56 * k), "실선 = 바로 가능 · 점선 = 몸을 옮겨야 닿아요", 23, size.x, Color(1, 1, 1, 0.9), Color(0, 0, 0, 0.75), true)
+	_outlined(Vector2(0, size.y - 56 * k), "실선 바로 · 점선 몸 옮긴 뒤", 23, size.x, Color(1, 1, 1, 0.9), Color(0, 0, 0, 0.75), true)
 	if preview.is_empty():
 		return
 	var pc := w2s(preview.point)
@@ -2354,7 +2354,7 @@ func _begin_fall_scene(reason: String, hands_before: Array) -> void:
 		"advice": FallAdvice.text(plan, kind, limb_pos, body_pos, slot_pos) if warnings else ""}
 
 
-const LANDING_TIP := "높은 곳에서는 두 발로 착지해 무릎을 굽히고 뒤로 구르세요"
+const LANDING_TIP := "두 발로 착지하고 뒤로 구르세요"
 
 
 ## 낙하 장면에서 발이 매트에 닿음(FallSim 착지 종류): 쿵 소리·진동, 높으면 조언 카드에 안전 팁.

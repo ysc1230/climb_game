@@ -25,22 +25,22 @@ static func text(plan: Dictionary, cause_kind: StringName, limb_pos: Dictionary,
 		var from: Vector2 = limb_pos[foot.limb]
 		var to: Vector2 = slot_pos[foot.key]
 		if to.y > from.y + HIGHER:
-			return "%s%s 더 높은 발판에 먼저 올려 보세요" % [name, Progress.object_particle(name)]
-		return "%s%s %s 발판으로 먼저 옮겨 보세요" % [name, Progress.object_particle(name), direction(to - from)]
+			return "%s%s 더 높은 발판에 먼저 올리세요" % [name, Progress.object_particle(name)]
+		return "%s%s %s 발판으로 먼저 옮기세요" % [name, Progress.object_particle(name), direction(to - from)]
 	if not hand.is_empty():
 		var name: String = LIMB_KO[hand.limb]
-		return "%s%s %s 홀드로 옮겨 보세요" % [name, Progress.object_particle(name), direction((slot_pos[hand.key] as Vector2) - (limb_pos[hand.limb] as Vector2))]
+		return "%s%s %s 홀드로 옮기세요" % [name, Progress.object_particle(name), direction((slot_pos[hand.key] as Vector2) - (limb_pos[hand.limb] as Vector2))]
 	if plan.has("pelvis") and (plan.pelvis as Vector2).distance_to(body_pos) >= BODY_MIN:
 		var d := direction((plan.pelvis as Vector2) - body_pos)
-		return "몸을 %s%s 옮겨 보세요" % [d, _ro(d)]
+		return "몸을 %s%s 옮기세요" % [d, _ro(d)]
 	match cause_kind:
 		&"FATIGUE":
-			return "두 발이 몸 아래 있는 자리에서 쉬었다 가세요"
+			return "두 발을 몸 아래 두고 쉬세요"
 		&"NO_SUPPORT":
-			return "손을 떼기 전에 발을 먼저 딛어 두세요"
+			return "손 떼기 전에 발부터 디디세요"
 		&"BARN_DOOR":
-			return "반대쪽 발을 벽에 대서 몸이 돌지 않게 해 보세요"
-	return "천천히 한 손발씩 옮겨 보세요"
+			return "반대쪽 발을 벽에 대세요"
+	return "한 손발씩 천천히 옮기세요"
 
 
 ## 8방향 말(벽 좌표: y 위가 +).

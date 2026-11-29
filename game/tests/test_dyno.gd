@@ -214,7 +214,7 @@ func test_only_matchable_targets() -> void:
 	runner.check(s.dyno_preview().reach.is_empty(), "합손 홀드가 없으면 닿는 표시 없음")
 	s.apply_input([{"type": "dyno_end", "limb": InputRouter.DYNO}])
 	runner.check(not s.dyno_flying() and s.attached().size() == 4 and not s.dyno_used, "뛰지 않음(횟수도 안 씀)")
-	runner.check(s.messages.any(func(m): return String(m).contains("합손")), "안내 %s" % [s.messages])
+	runner.check(s.messages.any(func(m): return String(m).contains("파란 홀드")), "안내 %s" % [s.messages])
 
 
 ## 성공 구간 폭: 등급이 높을수록, 뛴 홀드가 나쁠수록, 잡을 홀드가 작을수록 좁다(2026-11-25 사용자 "등급과 홀드 두 개를 보고").
@@ -261,7 +261,7 @@ func test_dyno_once_per_attempt() -> void:
 	runner.check(caught and s.dyno.is_empty() and not s.falling, "다이노로 잡고 버팀이 끝남")
 	s.messages.clear()
 	s.apply_input([{"type": "dyno_start", "limb": InputRouter.DYNO}])
-	runner.check(s.dyno.is_empty() and s.messages.has("다이노는 한 판에 한 번만 할 수 있어요"), "같은 판에 두 번째 다이노는 안 됨: %s" % [s.messages])
+	runner.check(s.dyno.is_empty() and s.messages.has("다이노는 한 판에 한 번"), "같은 판에 두 번째 다이노는 안 됨: %s" % [s.messages])
 	s.reset()
 	s.apply_input([{"type": "dyno_start", "limb": InputRouter.DYNO}])
 	runner.check(s.dyno.get("phase", "") == "charge", "다시 시작하면 또 할 수 있음")

@@ -261,7 +261,7 @@ func test_start_fix_suggestion() -> void:
 	d.set_start(&"LH", h1); d.set_start(&"RH", h2); d.set_start(&"LF", f1); d.set_start(&"RF", f2)
 	runner.check(not d.start_pose().ok, "재현: 시작 자세 안 됨")
 	var fix: Dictionary = d.start_fix()
-	runner.check(not fix.is_empty() and String(fix.text).contains("옮기면"), "고칠 곳 문구 %s" % [fix.get("text")])
+	runner.check(not fix.is_empty() and String(fix.text).contains("옮기세요"), "고칠 곳 문구 %s" % [fix.get("text")])
 	var h := d.hold(fix.hold)
 	d.move(fix.hold, h.x + fix.move.x, h.y + fix.move.y)
 	runner.check(d.start_pose().ok, "말한 대로 옮기면 시작 자세가 됨")
@@ -315,9 +315,9 @@ func test_warnings() -> void:
 	var far := d.place("jug", 0.0, 3.2)
 	d.place("goal", 0.0, 3.6)
 	var w: Array = d.warnings()
-	runner.check(w.any(func(x): return x.hold == far and String(x.text).contains("닿기 어려")), "아래 손홀드에서 1.2m 넘게 먼 홀드 %s" % [w])
+	runner.check(w.any(func(x): return x.hold == far and String(x.text).contains("더 가까이")), "아래 손홀드에서 1.2m 넘게 먼 홀드 %s" % [w])
 	d.set_wall(2, 80)
-	runner.check(d.warnings().any(func(x): return String(x.text).contains("천장")), "70° 넘는 구간(110° 이하)")
+	runner.check(d.warnings().any(func(x): return String(x.text).contains("발 딛기")), "70° 넘는 구간(110° 이하)")
 	d.place("jug", 0.5, 5.0)
 	runner.check(d.warnings().any(func(x): return String(x.text).contains("탑보다 높은")), "탑보다 높은 홀드")
 
@@ -332,7 +332,7 @@ func test_wall_shape_problems() -> void:
 			d.set_wall(m, walls[m])
 		d.place("jug", 0.0, 5.0, "top")
 		return d
-	for bad in [[[0, -120, -120, -120, -120, -120], "바닥"], [[0, 90, -120, 90, -120, 90, -120], "구간"], [[-120, -120, 0], "바닥"], [[90, 90, 0], "천장"], [[0, 90, 90, 90], "천장"]]:  # 1m 천장: 서 있는 머리가 박힌다(1.7m 기준)
+	for bad in [[[0, -120, -120, -120, -120, -120], "바닥"], [[0, 90, -120, 90, -120, 90, -120], "천장"], [[-120, -120, 0], "바닥"], [[90, 90, 0], "천장"], [[0, 90, 90, 90], "천장"]]:  # 1m 천장: 서 있는 머리가 박힌다(1.7m 기준)
 		var iss: Dictionary = make.call(bad[0]).wall_issue()
 		runner.check(not iss.is_empty() and str(iss.text).contains(bad[1]) and make.call(bad[0]).problems().has(iss.text), "%s: 막음 %s" % [bad[0].map(func(w): return 180 - w), iss])
 	for ok in [[0], [0, 0, 90, 90, 90, 90], [0, 60, -60, 60, -60, 60], [0, 15, 30, 45, 60, 75, 90], [0, -20, -40, -60, -80, -100],

@@ -16,12 +16,12 @@ const POSE_CONFLICT := &"POSE_CONFLICT"
 const MESSAGES := {
 	NO_TARGET: "",
 	TYPE_MISMATCH: "",  # 손/발에 따라 아래 함수에서 채움
-	OCCUPIED: "이미 사용 중이에요",
-	NOT_ARRIVED: "손발이 홀드에 닿은 뒤 놓으세요",
-	OUT_OF_REACH: "몸을 더 가까이 옮겨보세요",
-	JOINT_LIMIT: "팔·다리 각도 한계예요",
-	NEED_WEIGHT_SHIFT: "먼저 체중을 옮겨야 해요",
-	POSE_CONFLICT: "지금 자세로는 함께 잡을 수 없어요",
+	OCCUPIED: "다른 홀드를 잡으세요",
+	NOT_ARRIVED: "홀드에 닿으면 놓으세요",
+	OUT_OF_REACH: "몸을 가까이 옮기세요",
+	JOINT_LIMIT: "몸을 옮긴 뒤 잡으세요",
+	NEED_WEIGHT_SHIFT: "몸을 먼저 옮기세요",
+	POSE_CONFLICT: "몸을 옮긴 뒤 모아 잡으세요",
 }
 const AIM_RADIUS := 0.25
 ## v7(2026-11-05): 홀드는 선분(손 잡기 영역·발 디딤 면)이 아니라 두께가 있는 몸체다. 선분에서 수직으로
@@ -344,5 +344,5 @@ static func reject_reason(slots: Dictionary, limb: StringName, endpoint: Vector2
 
 static func message(reason: StringName, limb: StringName) -> String:
 	if reason == TYPE_MISMATCH:
-		return "손으로 잡는 홀드가 아니에요" if PoseSolver.is_hand(limb) else "발로 딛는 홀드가 아니에요"
+		return "발로 디디세요" if PoseSolver.is_hand(limb) else "손으로 잡으세요"
 	return MESSAGES.get(reason, "")

@@ -147,4 +147,4 @@ func test_reject_reasons() -> void:
 	runner.check(GripCheck.reject_reason(r.slots, &"LH", f01, f01, body.pos, 0, att, occ, [&"LF", &"RF"]) == GripCheck.TYPE_MISMATCH, "손이 발판을 노림")
 	var h02 := r.slot_pos("G_V0_01/H02/hand_1")
 	runner.check(GripCheck.reject_reason(r.slots, &"LH", h02, h02, body.pos, 0, att, occ, [&"LF", &"RF"]) == GripCheck.OCCUPIED, "오른손 점유 슬롯")
-	runner.check(GripCheck.message(GripCheck.TYPE_MISMATCH, &"LH") == "손으로 잡는 홀드가 아니에요", "문구")
+	runner.check(GripCheck.message(GripCheck.TYPE_MISMATCH, &"LH") == "발로 디디세요", "문구")

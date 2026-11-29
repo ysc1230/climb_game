@@ -147,7 +147,7 @@ func _draw_result(ci: CanvasItem, size: Vector2, k: float) -> void:
 		ci.draw_string(font_b if got else font, Vector2(r.position.x + 18 * k, r.position.y + 35 * k), ("✓ " if got else "– ") + str(c[0]), HORIZONTAL_ALIGNMENT_LEFT, rw - 24 * k, int(25 * k), NIGHT if got else Color(1, 1, 1, 0.55))
 		ty += 62 * k
 	if bool(result.get("flash", false)):
-		ci.draw_string(font_b, Vector2(rx, ty + 18 * k), "처음 시도에 한 번에 올랐어요!", HORIZONTAL_ALIGNMENT_LEFT, rw, int(22 * k), CREAM)
+		ci.draw_string(font_b, Vector2(rx, ty + 18 * k), "한 번에 올랐어요!", HORIZONTAL_ALIGNMENT_LEFT, rw, int(22 * k), CREAM)
 	if not result.get("saved", true):
 		ci.draw_string(font_b, Vector2(x, panel.end.y - 100 * k), "기록을 저장하지 못했어요", HORIZONTAL_ALIGNMENT_CENTER, pw, int(23 * k), Color("ff8a6a"))
 	var acts := []
@@ -171,7 +171,7 @@ func _draw_score(ci: CanvasItem, at: Vector2, w: float, k: float) -> void:
 	ci.draw_string(font, at + Vector2(tw + 10 * k, 80 * k), "/ 100", HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * k), Color(1, 1, 1, 0.6))
 	var tag := ""
 	if helped:
-		tag = "도움 — 최고 기록에 들어가지 않아요"
+		tag = "도움 사용 · 최고 기록 제외"
 	elif bool(result.get("new_best_score", false)):
 		tag = "새 최고 점수"
 	elif float(result.get("best_score", -1)) >= 0.0:
@@ -184,7 +184,7 @@ func _draw_score(ci: CanvasItem, at: Vector2, w: float, k: float) -> void:
 		ci.draw_string(font_b, Vector2(at.x, y + 24 * k), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * k), CHALK)
 		var bar := Rect2(Vector2(at.x + 170 * k, y + 7 * k), Vector2(w - 280 * k, 20 * k))
 		if row[0] == "technique" and v < 0:
-			ci.draw_string(font, Vector2(bar.position.x, y + 24 * k), "이 문제는 기술 점수가 없어요", HORIZONTAL_ALIGNMENT_LEFT, -1, int(21 * k), Color(1, 1, 1, 0.55))
+			ci.draw_string(font, Vector2(bar.position.x, y + 24 * k), "기술 점수 없음", HORIZONTAL_ALIGNMENT_LEFT, -1, int(21 * k), Color(1, 1, 1, 0.55))
 		else:
 			_box(ci, bar, k, Color(1, 1, 1, 0.1), Color(0, 0, 0, 0), 10)
 			if v > 0:
@@ -195,7 +195,7 @@ func _draw_score(ci: CanvasItem, at: Vector2, w: float, k: float) -> void:
 
 ## 시범 보기 중: 위에 안내 한 줄, 아래 [1배/2배] [처음부터/떨어진 곳부터] [그만 보기].
 func _draw_demo_bar(ci: CanvasItem, size: Vector2, k: float) -> void:
-	var dt := "시범 보기 · 정답 순서로 오르는 모습이에요"
+	var dt := "시범 보기"
 	var dw := font_b.get_string_size(dt, HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * k)).x + 56 * k
 	_box(ci, Rect2(Vector2(size.x * 0.5 - dw * 0.5, 90 * k), Vector2(dw, 56 * k)), k, Color(NIGHT, 0.82), LINE, 28)
 	ci.draw_string(font_b, Vector2(0, 128 * k), dt, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(28 * k), CHALK)

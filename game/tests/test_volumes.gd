@@ -87,7 +87,7 @@ func test_volume_problems() -> void:
 	var a := d.place_volume("box", 0.0, 2.2, "M")
 	runner.check(d.volume_issues().is_empty(), "하나는 괜찮음 %s" % [d.volume_issues()])
 	var b := d.place_volume("wedge", 0.2, 2.4, "M")
-	runner.check(d.volume_issues().any(func(i): return str(i.text).contains("겹쳐")) and d.problems().any(func(p): return str(p).contains("볼륨")), "겹치면 막음 %s" % [d.volume_issues()])
+	runner.check(d.volume_issues().any(func(i): return str(i.text).contains("떼어 놓")) and d.problems().any(func(p): return str(p).contains("볼륨")), "겹치면 막음 %s" % [d.volume_issues()])
 	d.remove_volume(b)
 	d.set_wall(2, 30)  # 2m에서 꺾임: 볼륨(1.95~2.45)이 걸침
 	runner.check(d.volume_issues().any(func(i): return str(i.text).contains("꺾이는")), "꺾이는 곳에 걸치면 막음 %s" % [d.volume_issues()])

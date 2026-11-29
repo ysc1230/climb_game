@@ -360,15 +360,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "왼쪽 위 손 패드를 누른 채 끌어요",
-    "홀드가 하얗게 빛나면 손가락을 떼요"
+    "왼쪽 위 손 패드를 끄세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B1",
-   "text_ko": "왼손을 노란 홀드로 옮겨 잡아요."
+   "text_ko": "왼손을 노란 홀드로 옮기세요"
   },
   {
    "goal_event": {
@@ -377,15 +377,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "오른쪽 위 손 패드를 끌어요",
-    "홀드가 하얗게 빛나면 손가락을 떼요"
+    "오른쪽 위 손 패드를 끄세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B2",
-   "text_ko": "오른손도 노란 홀드로 옮겨요."
+   "text_ko": "오른손도 옮기세요"
   },
   {
    "goal_event": {
@@ -394,15 +394,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "왼쪽 아래 발 패드를 끌어요",
-    "발판이 하얗게 빛나면 떼요"
+    "왼쪽 아래 발 패드를 끄세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B3",
-   "text_ko": "왼발을 노란 발판에 올려요."
+   "text_ko": "왼발을 노란 발판에 올리세요"
   },
   {
    "goal_event": {
@@ -411,15 +411,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "오른쪽 아래 발 패드를 끌어요",
-    "발판이 하얗게 빛나면 떼요"
+    "오른쪽 아래 발 패드를 끄세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B4",
-   "text_ko": "오른발도 올려요. 몸이 따라 올라가요."
+   "text_ko": "오른발도 올리세요"
   },
   {
    "goal_event": {
@@ -428,15 +428,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "손을 하나씩 옮겨요",
-    "하얗게 빛나면 떼요"
+    "손을 하나씩 옮기세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B5",
-   "text_ko": "손을 하나씩 다음 노란 홀드로 옮겨요."
+   "text_ko": "손을 다음 노란 홀드로 옮기세요"
   },
   {
    "goal_event": {
@@ -445,15 +445,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "손을 하나씩 옮겨요",
-    "하얗게 빛나면 떼요"
+    "손을 하나씩 옮기세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B6",
-   "text_ko": "다른 손도 옮겨요."
+   "text_ko": "다른 손도 옮기세요"
   },
   {
    "goal_event": {
@@ -462,15 +462,15 @@
     "type": "grab"
    },
    "help_ko": [
-    "발을 하나씩 올려요",
-    "하얗게 빛나면 떼요"
+    "발을 하나씩 올리세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B7",
-   "text_ko": "발도 하나씩 올려요."
+   "text_ko": "발도 하나씩 올리세요"
   },
   {
    "goal_event": {
@@ -479,22 +479,22 @@
     "type": "grab"
    },
    "help_ko": [
-    "발을 하나씩 올려요",
-    "하얗게 빛나면 떼요"
+    "발을 하나씩 올리세요",
+    "빛나면 떼세요"
    ],
    "rules": {
     "fatigue_drain": false,
     "techniques": []
    },
    "step_id": "B8",
-   "text_ko": "다른 발도 올려요. 위쪽 '현재 높이'가 늘어요."
+   "text_ko": "다른 발도 올리세요"
   },
   {
    "goal_event": {
     "type": "clear"
    },
    "help_ko": [
-    "한 손씩 정상 홀드로",
+    "한 손씩 정상으로",
     "두 손이 다 잡으면 완등"
    ],
    "rules": {
@@ -502,7 +502,7 @@
     "techniques": []
    },
    "step_id": "B9",
-   "text_ko": "두 손으로 맨 위 크림색 홀드를 잡으면 끝나요."
+   "text_ko": "두 손으로 맨 위 홀드를 잡으세요"
   }
  ],
  "validation_status": "Draft"

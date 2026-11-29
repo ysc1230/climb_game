@@ -24,16 +24,16 @@ const MOVE_NOT_SUPPORTED := &"MOVE_NOT_SUPPORTED"
 ## 27 §7.3 문구. LIMB_STATE는 기술별 문구를 따로 만든다. 홀드 탭 거부는 GripCheck 문구도 쓴다.
 const TEXTS := {
 	WRONG_PHASE: "",
-	SUPPORT_NEEDED: "이 손발을 떼면 버틸 수 없어요",
-	NO_HOLD: "지금 이 기술로 쓸 수 있는 홀드가 없어요",
-	JOINT_LIMIT: "팔·다리 각도 한계예요",
+	SUPPORT_NEEDED: "다른 손발을 먼저 잡으세요",
+	NO_HOLD: "쓸 홀드가 없어요",
+	JOINT_LIMIT: "몸을 옮긴 뒤 하세요",
 	BODY_ORIENTATION_LIMIT: "몸을 더 돌릴 수 없어요",
-	NEED_WEIGHT_SHIFT: "먼저 체중을 옮겨야 해요",
-	SUPPORT_OVERLOAD: "남은 손발로 버티기 어려워요",
-	BARN_DOOR: "몸이 문처럼 돌아가요. 반대쪽으로 균형을 잡아 보세요",
+	NEED_WEIGHT_SHIFT: "몸을 먼저 옮기세요",
+	SUPPORT_OVERLOAD: "다른 손발을 먼저 잡으세요",
+	BARN_DOOR: "반대쪽 발로 버티세요",
 	PIVOT_NOT_ALLOWED: "이 발판에서는 발을 돌릴 수 없어요",
-	GRIP_TOO_POOR: "홀드를 너무 끝에 잡았어요",
-	TOO_TIRED: "팔 힘이 부족해요",
+	GRIP_TOO_POOR: "홀드 가운데를 잡으세요",
+	TOO_TIRED: "쉬었다 하세요",
 	MOVE_NOT_SUPPORTED: "아직 준비 중인 기술이에요",
 }
 
@@ -147,16 +147,16 @@ static func _result(acc: Array) -> Dictionary:
 static func _judge_drop_knee(snap: ClimbSnapshot, foot: StringName, acc: Array, light: bool = false) -> void:
 	var b := snap.body
 	if not (snap.attached.has(foot) and snap.loaded_feet.has(foot)):
-		_add(acc, LIMB_STATE, "%s로 발판을 딛고 체중을 받고 있어야 해요" % limb_name(foot))
+		_add(acc, LIMB_STATE, "%s로 발판을 디디세요" % limb_name(foot))
 		return
 	if not snap.loaded_feet.has(other_of(foot)):
-		_add(acc, LIMB_STATE, "다른 발도 발판을 딛고 체중을 받고 있어야 해요")
+		_add(acc, LIMB_STATE, "다른 발도 디디세요")
 	if PoseSolver.eligible_hands(b.pos, b.angle, snap.attached, snap.contact_meta, snap.loaded_feet, b.yaw) < 1:
-		_add(acc, LIMB_STATE, "손으로 홀드를 잡고 있어야 해요")
+		_add(acc, LIMB_STATE, "손으로 홀드를 잡으세요")
 	var hip := PoseSolver.joint_position(b.pos, b.angle, foot, b.yaw)
 	var fp: Vector2 = snap.attached[foot]
 	if not ((fp.x - hip.x) * PoseSolver.side_sign(foot) > 0.0 and fp.y < hip.y):
-		_add(acc, LIMB_STATE, "발이 엉덩이보다 바깥쪽 아래에 있어야 해요")
+		_add(acc, LIMB_STATE, "발을 엉덩이 바깥 아래에 두세요")
 	var slot: Dictionary = snap.route.slots.get(snap.keys[foot], {})
 	if not slot.get("pivot_allowed", true):
 		_add(acc, PIVOT_NOT_ALLOWED)
@@ -193,7 +193,7 @@ static func _judge_move(snap: ClimbSnapshot, tech_id: StringName, limb: StringNa
 		_add(acc, SUPPORT_NEEDED)
 	var b := snap.body
 	if PoseSolver.eligible_hands(b.pos, b.angle, snap.attached, snap.contact_meta, snap.loaded_feet, b.yaw) < 1:
-		_add(acc, LIMB_STATE, "손으로 홀드를 잡고 있어야 해요")
+		_add(acc, LIMB_STATE, "손으로 홀드를 잡으세요")
 	if not _any_hold_cheap(snap, tech_id, limb):
 		_add(acc, NO_HOLD)
 

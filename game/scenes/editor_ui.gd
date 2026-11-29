@@ -163,7 +163,7 @@ func _process(delta: float) -> void:
 				_tut_focus()
 			"done":
 				_tut_end()
-				_say("내 문제가 만들어졌어요! [올라 보기]로 직접 올라 보세요")
+				_say("다 만들었어요! [올라 보기]를 누르세요")
 				_message_t = 7.0
 	if _message_t > 0.0:
 		_message_t -= delta
@@ -174,7 +174,7 @@ func _process(delta: float) -> void:
 		var res: Dictionary = _bot_thread.wait_to_finish()
 		_bot_thread = null
 		_bot_ok = 1 if res.get("ok", false) else 0
-		_say("깰 수 있어요(봇이 길을 찾았어요)" if res.get("ok", false) else "봇은 길을 못 찾았어요 — 직접 완등했다면 올릴 수 있어요")
+		_say("봇이 길을 찾았어요" if res.get("ok", false) else "봇이 길을 못 찾았어요. 직접 올라 보세요")
 	queue_redraw()
 
 
@@ -470,7 +470,7 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 		var t := tut.target()
 		# 벽을 누르는 단계(노란 원·고리 친 홀드)만: 다른 단계에서 벽을 누르거나 홀드를 고르면 예외가 생긴다
 		if not (t.size() == 2 and t[0] in ["mark", "hold"]) or (t[0] == "mark" and hit != ""):
-			_say("지금은 노란 고리가 있는 곳만 누를 수 있어요")
+			_say("노란 고리를 누르세요")
 			return
 	match tool:
 		"edit":
@@ -488,7 +488,7 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 				else:
 					var nid := draft.place_terrain(sel_kind, w.x, w.y, "M", sel_rx, sel_depth)
 					if nid == "":
-						_say("지형은 %d개까지 놓을 수 있어요" % Terrain.MAX)
+						_say("지형은 %d개까지" % Terrain.MAX)
 					else:
 						selected = nid
 						_changed()
@@ -500,7 +500,7 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 				else:
 					var nid := draft.place_volume(sel_shape, w.x, w.y, sel_size, sel_vrot)
 					if nid == "":
-						_say("볼륨은 %d개까지 놓을 수 있어요" % Volumes.MAX)
+						_say("볼륨은 %d개까지" % Volumes.MAX)
 					else:
 						selected = nid
 						_changed()
@@ -511,7 +511,7 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 					w = tut.mark(draft)  # 원 안을 누르면 원 가운데에
 				var id := draft.place(sel_type, w.x, w.y, sel_role, sel_size)
 				if id == "":
-					_say("홀드는 %d개까지 놓을 수 있어요" % RouteDraft.MAX_HOLDS)
+					_say("홀드는 %d개까지" % RouteDraft.MAX_HOLDS)
 				else:
 					selected = id
 					_changed()
@@ -539,7 +539,7 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 			var want: Dictionary = tut.start_want(draft) if tut != null else {}
 			if not want.is_empty() and hit != "":
 				if hit != want.hold:
-					_say("노란 고리가 있는 홀드를 누르세요")
+					_say("노란 고리 홀드를 누르세요")
 					return
 				start_limb = want.limb
 			if hit == "" and want.is_empty():
@@ -552,9 +552,9 @@ func _tap_wall(w: Vector2, hit: String) -> void:
 				elif draft.hold(hit).get("role", "") == "face":
 					_say("볼륨 면은 발로만 딛어요")
 				elif draft.hold(hit).get("no_feet", false):
-					_say("볼륨 아래 모서리는 발로 딛을 수 없어요")
+					_say("아래 모서리는 손으로만 쓰세요")
 				else:
-					_say("탑은 시작홀드가 될 수 없어요")
+					_say("탑이 아닌 홀드를 고르세요")
 	queue_redraw()
 
 
@@ -620,7 +620,7 @@ func _tut_edit_ok() -> bool:
 
 func _do(action: String, arg: String) -> void:
 	if not _tut_allows(action, arg):
-		_say("지금은 노란 고리가 있는 곳만 누를 수 있어요")
+		_say("노란 고리를 누르세요")
 		return
 	if action != "save":
 		_tut_note("%s:%s" % [action, arg])  # 튜토리얼: 누른 버튼(저장은 된 뒤에)
@@ -671,7 +671,7 @@ func _do(action: String, arg: String) -> void:
 			elif draft.set_top_edge(tid):
 				_changed()
 			else:
-				_say("위 모서리가 없는 볼륨이에요(삼각은 두꺼운 쪽이 위일 때)")
+				_say("두꺼운 쪽을 위로 돌리세요")
 		"vrot":
 			var v := draft.volume(selected)
 			sel_vrot = posmod((int(v.rot) if not v.is_empty() else sel_vrot) + int(arg), 360)
@@ -690,7 +690,7 @@ func _do(action: String, arg: String) -> void:
 				sel_role = arg
 				tool = "edit"
 			else:
-				_say("%s 탑이 될 수 없어요(두 손으로 같이 잡을 수 없어요)" % _eun(HoldTypes.name_ko(sel_type)))
+				_say("%s 탑으로 못 써요. 합손 되는 홀드를 고르세요" % _eun(HoldTypes.name_ko(sel_type)))
 		"size" when not draft.volume(selected).is_empty():
 			sel_size = arg
 			var v := draft.volume(selected)
@@ -700,7 +700,7 @@ func _do(action: String, arg: String) -> void:
 			sel_size = arg
 			var h := draft.hold(selected)
 			if h.get("role", "") == "top" and not HoldTypes.can_match(h.type, arg):
-				_say("탑은 두 손으로 잡아야 해서 합손 되는 크기만 돼요. " + _match_hint(h.type))
+				_say("탑은 합손 되는 크기만. " + _match_hint(h.type))
 			elif not h.is_empty():
 				draft.set_size(selected, arg)
 				_changed()
@@ -783,7 +783,7 @@ func _do(action: String, arg: String) -> void:
 				_bot_thread = Thread.new()
 				# 2026-11-28: 홀드 12개 문제도 3~6초가 걸려 5초면 시간만 모자라 "못 찾음"이 됐다
 				_bot_thread.start(func() -> Dictionary: return {"ok": PathExplorer.explore(r, {}, false, BOT_MS).ok})
-				_say("봇이 길을 찾는 중… (최대 %d초)" % (BOT_MS / 1000))
+				_say("봇이 길을 찾는 중… (%d초)" % (BOT_MS / 1000))
 	queue_redraw()
 
 
@@ -817,7 +817,7 @@ func _publish(vis: String) -> void:
 	if share_busy or game == null:
 		return
 	if not WordFilter.ok(draft.name):
-		_say("문제 이름에 쓸 수 없는 말이 있어요")
+		_say("다른 이름을 쓰세요")
 		return
 	share_busy = true
 	queue_redraw()
@@ -846,23 +846,23 @@ func _check_items() -> Array:
 	for p in _problems:
 		match p:
 			RouteDraft.P_NAME:
-				out.append({"level": "block", "text": "문제 이름을 적어 주세요. 위쪽 이름 칸을 누르면 써요.", "hold": ""})
+				out.append({"level": "block", "text": "위쪽 이름 칸에 이름을 쓰세요.", "hold": ""})
 			RouteDraft.P_START:
 				var miss: Array = []
 				for l in [&"LH", &"RH", &"LF", &"RF"]:
 					if draft.start[l] == "":
 						miss.append(LIMB_NAMES[l])
-				out.append({"level": "block", "text": "시작홀드를 정해 주세요: %s 자리가 비었어요. [시작홀드 설정]에서 손발을 고르고 홀드를 누르세요." % "·".join(miss), "hold": ""})
+				out.append({"level": "block", "text": "[시작홀드 설정]에서 %s 자리를 정하세요." % "·".join(miss), "hold": ""})
 			RouteDraft.P_GOAL:
-				out.append({"level": "block", "text": "탑 홀드를 놓아 주세요. [홀드 놓기]에서 오른쪽의 종류와 [탑으로]를 고르고 벽을 누르세요.", "hold": ""})
+				out.append({"level": "block", "text": "[탑으로]를 고르고 벽을 눌러 탑을 놓으세요.", "hold": ""})
 			RouteDraft.P_POSE:
 				var fix := draft.start_fix()
 				if not fix.is_empty():
 					out.append({"level": "block", "text": "시작 자세를 만들 수 없어요. " + fix.text + ".", "hold": fix.hold})
 				elif draft.start_pose().ok:
-					out.append({"level": "block", "text": "시작 자세는 되지만 버티지 못해요(무게중심이 발 밖). 두 발을 두 손 아래 가운데 쪽으로 모아 보세요.", "hold": draft.start[&"LF"]})
+					out.append({"level": "block", "text": "두 발을 두 손 아래 가운데로 모으세요.", "hold": draft.start[&"LF"]})
 				else:
-					out.append({"level": "block", "text": "시작 자세를 만들 수 없어요. 한 홀드만 옮겨서는 안 돼요. 손은 발보다 1.2~1.5m 위, 손 사이 0.4~0.8m, 발 사이 0.3~0.5m쯤으로 놓아 보세요.", "hold": draft.start[&"LH"]})
+					out.append({"level": "block", "text": "손은 발보다 1.2~1.5m 위, 손 사이 0.4~0.8m, 발 사이 0.3~0.5m로 놓으세요.", "hold": draft.start[&"LH"]})
 			RouteDraft.P_SPACING:
 				for v in draft.spacing_details():
 					out.append({"level": "block", "text": v.text, "hold": v.hold})
@@ -879,9 +879,9 @@ func _check_items() -> Array:
 	for w in _warn:
 		out.append({"level": "warn", "text": w.text, "hold": w.hold, "y": w.y})
 	if _bot_ok == 0:
-		out.append({"level": "warn", "text": "봇이 길을 못 찾았어요. 직접 도움 없이 완등하면 올릴 수 있어요.", "hold": ""})
+		out.append({"level": "warn", "text": "봇이 길을 못 찾았어요. 직접 완등하면 올릴 수 있어요.", "hold": ""})
 	if out.is_empty():
-		out.append({"level": "ok", "text": "고칠 것도 살펴볼 것도 없어요. [올라 보기]로 직접 올라 보세요.", "hold": ""})
+		out.append({"level": "ok", "text": "고칠 것 없음. [올라 보기]를 누르세요.", "hold": ""})
 	return out
 
 
@@ -892,7 +892,7 @@ func _draw_check(size: Vector2) -> void:
 	var x := box.position.x + 30 * k
 	var y := box.position.y + 52 * k
 	_text(Vector2(x, y), "점검", 28, CHALK)
-	_text(Vector2(x + 100 * k, y), "빨강: 고쳐야 저장·올라 보기를 할 수 있어요 · 주황: 그대로 둬도 되지만 살펴보세요", 17, DIM)
+	_text(Vector2(x + 100 * k, y), "빨강: 꼭 고치세요 · 주황: 살펴보세요", 17, DIM)
 	y += 30 * k
 	var row_h := 72 * k
 	var rows := int((box.end.y - 90 * k - y) / row_h)
@@ -906,7 +906,7 @@ func _draw_check(size: Vector2) -> void:
 			_button(Rect2(Vector2(box.end.x - 140 * k, y + 4 * k), Vector2(110, 46) * k), "보기", "goto", target, 20)
 		y += row_h
 	if _checks.size() > rows:
-		_text(Vector2(x, y + 20 * k), "그 밖에 %d개 — 위의 것을 고치면 보여요" % (_checks.size() - rows), 18, DIM)
+		_text(Vector2(x, y + 20 * k), "그 밖에 %d개" % (_checks.size() - rows), 18, DIM)
 	_button(Rect2(Vector2(box.end.x - 180 * k, box.end.y - 70 * k), Vector2(150, 52) * k), "닫기", "check_close", "", 22)
 
 
@@ -925,9 +925,9 @@ func _draw_share(size: Vector2) -> void:
 		_button(Rect2(Vector2(x + 330 * k, y + 14 * k), Vector2(150, 56) * k), "복사", "copy", "", 22)
 		y += 100 * k
 	if game == null or not game.share().enabled():
-		_wrap(Vector2(x, y + 10 * k), "공유 서버가 아직 준비되지 않았어요. 만든 문제는 이 기기에서 계속 올라 볼 수 있어요.", 700 * k, 20, DIM)
+		_wrap(Vector2(x, y + 10 * k), "공유 서버 준비 중이에요.", 700 * k, 20, DIM)
 	elif not can:
-		var why: String = _problems[0] if not _problems.is_empty() else "직접 도움 없이 한 번 완등해야 올릴 수 있어요([올라 보기])"
+		var why: String = _problems[0] if not _problems.is_empty() else "[올라 보기]로 도움 없이 한 번 완등하세요"
 		_wrap(Vector2(x, y + 10 * k), "아직 올릴 수 없어요: " + why, 700 * k, 20, WARN)
 	elif share_busy:
 		_text(Vector2(x, y + 30 * k), "올리는 중…", 24, CHALK)
@@ -967,7 +967,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(0, size.y - 44 * k), Vector2(size.x, 44 * k)), Color(NIGHT, 0.86))
 	draw_line(Vector2(0, size.y - 44 * k), Vector2(size.x, size.y - 44 * k), HAIR, 1.5 * k)
 	var st := "홀드 %d/%d · %s벽 높이 %sm · 버전 %d · " % [draft.holds.size(), RouteDraft.MAX_HOLDS, "볼륨 %d/%d · " % [draft.volumes.size(), Volumes.MAX] if not draft.volumes.is_empty() else "", String.num(draft.wall_limit()), draft.version]
-	st += "고칠 것 없음 — [올라 보기]를 할 수 있어요" if _problems.is_empty() else _problems[0]
+	st += "고칠 것 없음" if _problems.is_empty() else _problems[0]
 	_text(Vector2(16 * k, size.y - 14 * k), st, 19, CHALK if _problems.is_empty() else WARN)
 	var nw := _warn.size() + (1 if _bot_ok == 0 else 0)
 	_button(Rect2(Vector2(size.x - 330 * k, size.y - 42 * k), Vector2(320, 40) * k), "점검 · 고칠 것 %d · 살펴볼 것 %d" % [_problems.size(), nw], "check_open", "", 18,
@@ -1001,7 +1001,7 @@ func _draw_wall_overlay(_size: Vector2) -> void:
 	if lim < top:
 		_wall_line(Vector2(-RouteDraft.WALL_HALF, lim), Vector2(RouteDraft.WALL_HALF, lim), Color(CHALK, 0.5), 2.0)
 		if view.in_view(Vector2(0, lim)):
-			_outlined(w2s.call(Vector2(0, lim)) + Vector2(-210 * k, -10 * k), "벽 끝 %sm · 위에 놓으면 높아져요" % String.num(lim), 16, 420 * k)
+			_outlined(w2s.call(Vector2(0, lim)) + Vector2(-210 * k, -10 * k), "벽 끝 %sm" % String.num(lim), 16, 420 * k)
 	if tool == "wall":
 		for wl in draft.walls:
 			var y := float(wl.from_y)
@@ -1193,7 +1193,7 @@ func _draw_panel(size: Vector2) -> void:
 			top_type != "" and not HoldTypes.can_match(top_type, sz))
 	y += 56 * k
 	if h.is_empty():
-		_wrap(Vector2(x, y + 20 * k), "종류·쓰임·크기를 고르고 벽을 누르면 놓여요. 모든 홀드는 손으로도 발로도 써요. 놓인 홀드를 누르면 고르고, 끌면 옮기고, 아래 원으로 돌려요(잡는 면 방향).", w, 17, DIM)
+		_wrap(Vector2(x, y + 20 * k), "고르고 벽을 누르면 놓여요. 누르면 고르기, 끌면 옮기기, 원으로 돌리기.", w, 17, DIM)
 		return
 	var rot := int(h.rot) + (int(_preview.get("rot", 0)) if _preview.get("id", "") == selected else 0)
 	_text(Vector2(x, y + 22 * k), "고른 홀드: %s · %s · 방향 %d°" % [HoldTypes.name_ko(h.type), ROLE_KO[h.role], posmod(rot, 360)], 20, CHALK)
@@ -1205,7 +1205,7 @@ func _draw_panel(size: Vector2) -> void:
 	if h.role != "top":
 		_button(Rect2(Vector2(x, y + 10 * k), Vector2(lw, 46 * k)), "합손", "match", "", 20, h.matchable, not HoldTypes.can_match(h.type, h.size))
 	elif h.role == "top":
-		_wrap(Vector2(x, y + 30 * k), "탑은 두 손으로 잡으면 끝나요", lw, 16, DIM)
+		_wrap(Vector2(x, y + 30 * k), "두 손으로 잡으면 완등", lw, 16, DIM)
 	_button(Rect2(Vector2(x, y + 66 * k), Vector2(lw, 46 * k)), "이 홀드 지우기", "delete", "", 19)
 	var bw := (w - 30 * k) / 4.0
 	var btn_y := size.y - 44 * k - 58 * k
@@ -1243,7 +1243,7 @@ func _draw_terrain_panel(_size: Vector2, x: float, w: float, y: float, cw: float
 		_sliders.append({"rect": bar, "key": row[0]})
 		y += 40 * k
 	if t.is_empty():
-		_wrap(Vector2(x, y + 20 * k), "모양을 고르고 막대를 끌어 너비·높이를 정한 뒤 빈 벽을 누르면 벽이 둥글게 튀어나오거나 들어가요. 놓인 지형을 누르고 막대를 끌면 그 크기가 바뀌어요. 혹 위·아래·옆 어디에나 홀드를 놓을 수 있어요: 홀드 종류를 고르고 누르세요. 혹 아랫면은 더 가파르고(손 힘이 빨리 빠짐) 윗면은 누운 벽처럼 발에 무게가 실려요. 움푹한 곳 깊이 놓은 홀드는 팔이 더 뻗어야 닿아요.", w, 17, DIM)
+		_wrap(Vector2(x, y + 20 * k), "막대로 크기를 정하고 빈 벽을 누르세요. 놓인 지형은 눌러 고르고 끌어 옮겨요.", w, 17, DIM)
 		return
 	_text(Vector2(x, y + 22 * k), "고른 지형: %s" % ("들어감" if float(t.d) < 0.0 else "튀어나옴"), 20, CHALK)
 	y += 34 * k
@@ -1275,7 +1275,7 @@ func _draw_volume_panel(_size: Vector2, x: float, w: float, y: float, cw: float)
 		_button(Rect2(Vector2(x + cw * 1.5 + 10 * k, y), Vector2(cw * 1.5, 46 * k)), "↻ 90°", "vrot", "90", 19)
 		y += 56 * k
 	if v.is_empty():
-		_wrap(Vector2(x, y + 20 * k), "모양·크기를 고르고 빈 벽을 누르면 놓여요. 초록 모서리는 손발, 주황(아래)은 손만, 보라 면은 발을 비벼 딛어요. 볼륨 위 홀드는 홀드 종류를 고르고 볼륨을 누르세요. 놓인 볼륨은 [볼륨]을 고른 채 누르면 골라지고, 끌면 위 홀드와 같이 옮겨져요.", w, 17, DIM)
+		_wrap(Vector2(x, y + 20 * k), "고르고 빈 벽을 누르세요. 초록 모서리: 손발 · 주황: 손만 · 보라 면: 발.", w, 17, DIM)
 		return
 	var on := draft.holds.filter(func(h): return Volumes.contains(v, Vector2(h.x, h.y))).size()
 	_text(Vector2(x, y + 22 * k), "고른 볼륨: %s · %s · 위 홀드 %d개" % [SHAPE_KO[v.shape], SIZE_KO[v.size], on], 20, CHALK)
@@ -1294,11 +1294,11 @@ func _draw_wall_panel(size: Vector2, x: float, w: float) -> void:
 	var btn_y := size.y - 44 * k - 58 * k
 	var bw := (w - 30 * k) / 4.0
 	_text(Vector2(x, y + 24 * k), "벽 각도", 24, CHALK)
-	_wrap(Vector2(x, y + 58 * k), "벽을 눌러 높이를 고른 뒤 원을 돌리세요. 그 높이부터 위가 기울어요(땅 기준). 90°는 천장, 180°는 수직, 270°는 뒤로 누운 벽, 300°까지 돼요.", w, 17, DIM)
+	_wrap(Vector2(x, y + 58 * k), "벽을 눌러 높이를 고르고 원을 돌리세요. 90° 천장 · 180° 수직 · 270° 누운 벽.", w, 17, DIM)
 	var deg := draft.wall_deg_at(sel_wall)
 	_text(Vector2(x, c.y - r - 30 * k), "%dm부터 %d°" % [sel_wall, 180 - deg], 22, CHALK)
 	if sel_wall > 0 and draft.walls.any(func(wl): return int(wl.from_y) == sel_wall):
-		_button(Rect2(Vector2(x, c.y - r - 100 * k), Vector2(w, 44 * k)), "이 높이 꺾임 없애기(아래 벽과 같게)", "wdel", "", 18)
+		_button(Rect2(Vector2(x, c.y - r - 100 * k), Vector2(w, 44 * k)), "이 꺾임 없애기", "wdel", "", 18)
 	for i in 4:
 		var b: Array = [["-10°", "-10"], ["-1°", "-1"], ["+1°", "1"], ["+10°", "10"]][i]
 		_button(Rect2(Vector2(x + i * (bw + 10 * k), btn_y), Vector2(bw, 46 * k)), b[0], "wdeg", b[1], 19)

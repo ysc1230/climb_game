@@ -164,4 +164,4 @@ func test_stretched_arm_hint() -> void:
 	for i in 90:
 		s.apply_input([{"type": "move", "limb": &"LH", "delta": (goal - s.limbs[&"LH"].req).limit_length(1.5 * Tuning.DT)}])
 		s.step()
-	runner.check(s.messages.back() == "팔이 다 펴졌어요. 발을 올리거나 몸을 옮겨요" and s.limbs[&"LH"].req.y < 2.45, "다 편 팔: %s, 손 높이 %.2f" % [s.messages.slice(-2), s.limbs[&"LH"].req.y])
+	runner.check(s.messages.back() == "발을 올리거나 몸을 옮기세요" and s.limbs[&"LH"].req.y < 2.45, "다 편 팔: %s, 손 높이 %.2f" % [s.messages.slice(-2), s.limbs[&"LH"].req.y])

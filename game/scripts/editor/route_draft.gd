@@ -17,15 +17,15 @@ const EXTEND := 2.0
 const Y_MIN := 0.05
 const GRADES := ["V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7"]
 const P_NAME := "문제 이름을 적어 주세요"
-const P_START := "시작 자리(두 손·두 발)를 정해 주세요"
+const P_START := "시작 자리(두 손·두 발)를 정하세요"
 const P_GOAL := "탑 홀드를 놓아 주세요"
-const P_SPACING := "빨간 홀드가 다른 홀드와 겹쳐요"
+const P_SPACING := "빨간 홀드를 떼어 놓으세요"
 ## 간격: 2026-11-26 사용자 "홀드간 거리는 거의 겹치지만 않으면 되도록" — 보이는 타원 가장자리 사이가 이보다 좁을 때만 막는다(일반 문제는 docs/44 그대로).
 const MIN_GAP := 0.01
 ## 벽 각도(오버행, 화면은 180 − 각): 90 천장 … 0 수직 … −120(화면 300°, 2026-11-26 사용자 "90도부터 300도까지").
 const WALL_DEG_MIN := -120
 const WALL_DEG_MAX := 90
-const P_POSE := "시작 자세를 만들 수 없어요(손발이 너무 멀거나 가까워요) — [점검]에서 고칠 곳을 보세요"
+const P_POSE := "시작 손발 간격을 고치세요([점검])"
 const P_ROUTE := "문제 데이터 오류"
 
 var route_id := ""
@@ -662,18 +662,18 @@ func volume_issues() -> Array:
 			var dd := (Volumes.center(w) - c).abs()
 			var hw := h + Volumes.side(w) * 0.5
 			if dd.x < hw - 0.005 and dd.y < hw - 0.005:
-				out.append({"text": "볼륨 둘이 %.1fm에서 겹쳐요. 떼어 놓으세요" % c.y, "y": c.y, "volume": v.id})
+				out.append({"text": "%.1fm 볼륨 둘을 떼어 놓으세요" % c.y, "y": c.y, "volume": v.id})
 		for k in range(1, walls.size()):
 			var fy := float(walls[k].from_y)
 			if fy > c.y - h + 0.005 and fy < c.y + h - 0.005 and int(walls[k].deg) != int(walls[k - 1].deg):
-				out.append({"text": "볼륨이 벽이 꺾이는 곳(%dm)에 걸쳐요. 위나 아래로 옮기세요" % int(fy), "y": c.y, "volume": v.id})
+				out.append({"text": "볼륨을 꺾이는 곳(%dm) 위나 아래로 옮기세요" % int(fy), "y": c.y, "volume": v.id})
 				break
 		for hd in holds:
 			var d := (Vector2(hd.x, hd.y) - c).abs()
 			var inside := d.x <= h + HOLD_EDGE and d.y <= h + HOLD_EDGE
 			var clear_in := d.x <= h - HOLD_EDGE and d.y <= h - HOLD_EDGE
 			if inside and not clear_in:
-				out.append({"text": "%s가 볼륨 모서리에 걸쳐요. 볼륨 면 안쪽이나 바깥으로 옮기세요" % HoldTypes.name_ko(hd.type), "y": hd.y, "hold": hd.id})
+				out.append({"text": "%s를 볼륨 모서리에서 떼세요" % HoldTypes.name_ko(hd.type), "y": hd.y, "hold": hd.id})
 	return out
 
 
@@ -699,13 +699,13 @@ func wall_issue() -> Dictionary:
 		froms.append(int(s0))
 		var deg := int(secs[i].deg)
 		if pts[-1].x < -0.01:
-			return {"text": "벽이 %dm 구간(%d°)에서 바닥 밑으로 내려가요. 270°보다 더 꺾인 구간을 줄여 주세요" % [froms[i], 180 - deg], "y": float(froms[i])}
+			return {"text": "%dm 구간(%d°)을 덜 꺾으세요(바닥 밑으로 내려가요)" % [froms[i], 180 - deg], "y": float(froms[i])}
 		if deg >= LOW_ROOF_DEG and minf(pts[-2].x, pts[-1].x) < LOW_ROOF_Y:
-			return {"text": "%dm 구간 천장(%d°)이 바닥에서 너무 낮아요. 벽을 %.1fm 넘게 올린 뒤에 천장을 만들어 주세요" % [froms[i], 180 - deg, LOW_ROOF_Y], "y": float(froms[i])}
+			return {"text": "%dm 천장(%d°)은 %.1fm 위부터 만드세요" % [froms[i], 180 - deg, LOW_ROOF_Y], "y": float(froms[i])}
 	for i in pts.size() - 1:
 		for j in range(i + 2, pts.size() - 1):
 			if _seg_cross(pts[i], pts[i + 1], pts[j], pts[j + 1]):
-				return {"text": "벽의 %dm 구간과 %dm 구간이 서로 겹쳐요. 꺾인 각도를 줄여 주세요" % [froms[i], froms[j]], "y": float(froms[j])}
+				return {"text": "%dm·%dm 구간이 겹쳐요. 덜 꺾으세요" % [froms[i], froms[j]], "y": float(froms[j])}
 	return {}
 
 
@@ -739,7 +739,7 @@ func start_fix() -> Dictionary:
 				h.x = x0
 				h.y = y0
 				if ok:
-					return {"limb": limb, "hold": h.id, "move": mv, "text": "%s 홀드를 %s %.1fm 옮기면 시작 자세가 돼요" % [NAMES[limb], dv[1], step * 0.1]}
+					return {"limb": limb, "hold": h.id, "move": mv, "text": "%s 홀드를 %s %.1fm 옮기세요" % [NAMES[limb], dv[1], step * 0.1]}
 	return {}
 
 
@@ -774,18 +774,18 @@ func warnings() -> Array:
 			if o.y < h.y - 0.01:
 				best = minf(best, Vector2(o.x, o.y).distance_to(Vector2(h.x, h.y)))
 		if best > FAR_HAND and best < INF:
-			var tip := " 합손 홀드라 다이노로는 닿을 수 있어요." if h.get("matchable", false) else ""
-			out.append({"text": "%s(%.1fm)가 아래 손으로 잡는 홀드에서 %.1fm 떨어져 닿기 어려워요(%.1fm 안이 좋아요).%s" % [HoldTypes.name_ko(h.type), h.y, best, FAR_HAND, tip], "hold": h.id, "y": h.y})
+			var tip := " 다이노로는 닿아요." if h.get("matchable", false) else ""
+			out.append({"text": "%s(%.1fm)를 아래 손홀드에 더 가까이(%.1fm → %.1fm 안).%s" % [HoldTypes.name_ko(h.type), h.y, best, FAR_HAND, tip], "hold": h.id, "y": h.y})
 	for w in walls:
 		if int(w.deg) >= ROOF_DEG and float(w.from_y) < wall_limit():
-			out.append({"text": "%dm부터 %d°: 천장에 가까워 발을 딛기 어려워요(토훅·힐훅은 아직 없어요)." % [int(w.from_y), 180 - int(w.deg)], "hold": "", "y": float(w.from_y)})
+			out.append({"text": "%dm부터 %d°: 발 딛기 어려워요." % [int(w.from_y), 180 - int(w.deg)], "hold": "", "y": float(w.from_y)})
 	var g := goal_hold()
 	if not g.is_empty():
 		var above := holds.filter(func(h): return h.role != "top" and h.y > g.y + 0.3)
 		if not above.is_empty():
-			out.append({"text": "탑보다 높은 홀드 %d개는 쓰이지 않아요." % above.size(), "hold": above[0].id, "y": above[0].y})
+			out.append({"text": "탑보다 높은 홀드 %d개를 지우세요." % above.size(), "hold": above[0].id, "y": above[0].y})
 	if wall_limit() > 20.0:
-		out.append({"text": "벽이 20m 넘게 높아요. [봇으로 확인](5초)이 끝까지 못 볼 수 있어요.", "hold": "", "y": -1.0})
+		out.append({"text": "벽이 20m 넘으면 봇이 끝까지 못 볼 수 있어요.", "hold": "", "y": -1.0})
 	return out
 
 
@@ -810,7 +810,7 @@ func _spacing_of() -> Array:
 		var b := hold(p[2])
 		if a.is_empty() or b.is_empty():
 			continue
-		out.append({"hold": p[0], "other": p[2], "text": "%s·%s가 겹쳐 있어요. 조금 떼어 놓으세요." % [HoldTypes.name_ko(a.type), HoldTypes.name_ko(b.type)]})
+		out.append({"hold": p[0], "other": p[2], "text": "%s·%s를 떼어 놓으세요." % [HoldTypes.name_ko(a.type), HoldTypes.name_ko(b.type)]})
 	return out
 
 

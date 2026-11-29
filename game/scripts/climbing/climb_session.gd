@@ -378,7 +378,7 @@ func _try_slot_swap(limb: StringName) -> bool:
 	o.flag = _best_air_point(occ)
 	o.flag_depth = 0.0
 	o.req = o.flag
-	messages.append("%s 자리를 내주고 균형 잡는 곳에 두었어요" % ("손이" if PoseSolver.is_hand(occ) else "발이"))
+	messages.append("손을 바꿔 잡았어요" if PoseSolver.is_hand(occ) else "발을 바꿔 디뎠어요")
 	_log_event({"type": "slot_swap", "limb": limb, "freed": occ, "key": key})
 	return true
 
@@ -482,7 +482,7 @@ func _try_pad_foot_swap(foot: StringName) -> bool:
 	limbs[other].flag = _best_air_point(other)
 	limbs[other].flag_depth = 0.0
 	limbs[other].req = limbs[other].flag
-	messages.append("발을 바꿔 딛었어요")
+	messages.append("발을 바꿨어요")
 	_log_event({"type": "pad_foot_swap", "limb": foot, "key": key})
 	return true
 
@@ -588,9 +588,9 @@ func step() -> String:
 		last_phase = rules.phase  # 다이노로 잡은 직후 버티는 1초에는 균형 문구를 띄우지 않는다
 	if rules.phase != last_phase:
 		if rules.phase == ClimbRules.Phase.REBALANCING:
-			messages.append("균형이 무너지고 있어요")
+			messages.append("몸을 발 위로 옮기세요")
 		elif rules.phase == ClimbRules.Phase.STRAINED and last_phase == ClimbRules.Phase.STABLE:
-			messages.append("남은 손발로 버티기 힘들어요")
+			messages.append("다른 손발을 빨리 잡으세요")
 		last_phase = rules.phase
 	match outcome:
 		"NO_SUPPORT", "BALANCE_LOST":
@@ -656,7 +656,7 @@ func _drag_hints(att: Dictionary, occ: Dictionary) -> void:
 		# (2026-11-28 사용자 "위로 아무리 올려도 손이 위로 가지 않는다", V3 꺾인 곳에서 낮은 발로 매치한 채)
 		if l.get("stuck", false):
 			if _last_hint != &"STRETCHED":
-				messages.append("팔이 다 펴졌어요. 발을 올리거나 몸을 옮겨요" if PoseSolver.is_hand(limb) else "다리가 다 펴졌어요. 몸을 옮겨요")
+				messages.append("발을 올리거나 몸을 옮기세요" if PoseSolver.is_hand(limb) else "몸을 옮기세요")
 				_last_hint = &"STRETCHED"
 				_hint_cooldown = 20
 			return
@@ -931,7 +931,7 @@ func _dyno_input(c: Dictionary) -> void:
 			if falling or selecting or not dyno.is_empty():
 				return
 			if dyno_used:
-				messages.append("다이노는 한 판에 한 번만 할 수 있어요")
+				messages.append("다이노는 한 판에 한 번")
 				return
 			var hands := 0
 			var feet := 0
@@ -941,7 +941,7 @@ func _dyno_input(c: Dictionary) -> void:
 				else:
 					feet += 1
 			if hands == 0 or feet == 0:
-				messages.append("다이노는 손과 발이 붙어 있을 때 할 수 있어요")
+				messages.append("손발을 붙인 뒤 다이노하세요")
 				return
 			runner.cancel(self)
 			_body_dragging = false
@@ -958,12 +958,12 @@ func _dyno_input(c: Dictionary) -> void:
 			if (dyno.drag as Vector2).length() < Tuning.DYNO_DRAG_MIN:
 				dyno = {}
 				rules.body_goal = Vector2(NAN, NAN)
-				messages.append("더 길게 끌어야 다이노해요")
+				messages.append("더 길게 끄세요")
 				return
 			if _dyno_reachable(_dyno_velocity()).is_empty():
 				dyno = {}
 				rules.body_goal = Vector2(NAN, NAN)
-				messages.append("닿는 합손 홀드(파란 홀드)가 없어서 뛰지 않았어요")
+				messages.append("파란 홀드 가까이에서 뛰세요")
 				return
 			_dyno_launch()
 		"dyno_cancel":

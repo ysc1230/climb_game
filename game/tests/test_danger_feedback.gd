@@ -73,7 +73,7 @@ func test_release_tracking_and_cause() -> void:
 	f.update(DT, _state(true, {"states": {&"LH": "Dragging", &"RH": "Attached"}, "hands_on": 1}))
 	runner.check(f.recent_limb() == &"LH" and not f.last_release.slip and f.last_release.key == "A", "끌기 시작한 손 기억")
 	runner.check(f.fall_cause("BALANCE_LOST").begins_with("왼손을 뗀 뒤 몸이"), "원인: %s" % f.fall_cause("BALANCE_LOST"))
-	runner.check(f.fall_cause("NO_SUPPORT").contains("어깨보다 낮아"), "손이 붙어 있는데 지지 없음 = 손이 낮음")
+	runner.check(f.fall_cause("NO_SUPPORT").contains("손이 낮았어요"), "손이 붙어 있는데 지지 없음 = 손이 낮음")
 	var h := DangerFeedback.new()
 	h.update(DT, _state(false, {"states": {&"LH": "Attached", &"RH": "Attached", &"LF": "Attached"}, "keys": {&"LH": "A", &"RH": "B", &"LF": "F"}}))
 	h.update(DT, _state(false, {"states": {&"LH": "Dragging", &"RH": "Attached", &"LF": "Attached"}, "keys": {&"LH": "A", &"RH": "B", &"LF": "F"}}))
@@ -84,7 +84,7 @@ func test_release_tracking_and_cause() -> void:
 	var g := DangerFeedback.new()
 	g.update(DT, _state(false))
 	g.update(DT, _state(false, {"states": {&"LH": "Attached", &"RH": "Free"}}))
-	runner.check(g.last_release.slip and g.fall_cause("NO_SUPPORT").contains("미끄러졌어요"), "바로 Free = 미끄러짐")
+	runner.check(g.last_release.slip and g.fall_cause("NO_SUPPORT").contains("힘이 다 빠졌어요"), "바로 Free = 미끄러짐")
 	for i in 200:
 		g.update(DT, _state(false, {"states": {&"LH": "Attached", &"RH": "Free"}}))
 	runner.check(g.recent_limb() == &"", "오래전 일은 원인에 안 씀")

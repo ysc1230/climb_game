@@ -215,10 +215,10 @@ static func shout(k: StringName) -> String:
 static func reason_short(k: StringName) -> String:
 	match k:
 		&"GRACE":
-			return "버틸 손이 없어요"
+			return "손을 잡으세요"
 		&"BARN_DOOR":
-			return "몸이 문처럼 돌아가요"
-	return "몸이 지지 밖으로 기울었어요"
+			return "반대쪽 발로 버티세요"
+	return "몸을 손발 안쪽으로"
 
 
 ## 주의 단계 패드 글자.
@@ -231,7 +231,7 @@ static func caution_text(k: StringName) -> String:
 ## 떨어진 뒤 원인 한 줄. reason: "NO_SUPPORT"/"BALANCE_LOST".
 func fall_cause(reason: String) -> String:
 	if reason == "DYNO_MISS":
-		return "다이노로 홀드를 못 잡았어요. 가운데 원이 노란 고리 안에 들어왔을 때 원을 눌러요"
+		return "원이 노란 고리 안에 들 때 누르세요"
 	var limb := recent_limb()
 	var rel := last_release
 	if reason == "NO_SUPPORT":  # 버틸 손이 없어 떨어졌으면 마지막에 뗀 손이 원인
@@ -245,12 +245,12 @@ func fall_cause(reason: String) -> String:
 	if limb != &"":
 		var name: String = LIMB_KO[limb]
 		if rel.slip:
-			return "팔 힘이 다 빠져 %s이 미끄러졌어요. 힘이 줄면 쉬운 자세에서 쉬어 주세요" % name
+			return "%s 힘이 다 빠졌어요" % name
 		who = "%s%s 뗀 뒤 " % [name, Progress.object_particle(name)]
 	if reason == "NO_SUPPORT":
 		if hands_were_on > 0:
-			return who + "잡은 손이 어깨보다 낮아 몸을 버티지 못했어요"
-		return who + "몸을 버틸 손이 없었어요. 다른 손을 먼저 잡고 떼 보세요"
+			return who + "버틸 손이 낮았어요"
+		return who + "버틸 손이 없었어요"
 	if kind == &"BARN_DOOR":
-		return who + "몸이 문처럼 열려 돌아갔어요. 반대쪽 발로 버텨 보세요"
-	return who + "몸이 손발 지지 밖으로 기울었어요. 몸을 지지 쪽으로 옮겨 보세요"
+		return who + "몸이 문처럼 돌았어요"
+	return who + "몸이 기울었어요"
