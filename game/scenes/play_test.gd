@@ -491,7 +491,9 @@ func _build_feedback() -> void:
 			continue
 		var pl := AudioStreamPlayer.new()
 		pl.stream = load(path)
-		pl.volume_db = {"heartbeat": -2.0, "heartbeat2": -9.0, "danger": -4.0, "caution": -8.0, "recover": -6.0, "grip_low": -6.0, "fanfare": -3.0, "grab_big": -4.0, "grab_mid": -5.0, "grab_small": -6.0, "step_foot": -8.0, "miss": -12.0, "land_soft": -5.0, "land_hard": -2.0}[name]
+		# 들리는 크기(K-가중 400ms 순간 음량, tools/sfx/loudness.py)로 맞춘 볼륨(2026-11-29 사용자 "소리 크기가 일정하지않아. 특히 성공했을때 소리가 너무 커").
+		# 기준 -24: 잡기·딛기 -23~-26, 경고 -20~-22, 팡파르 -21. 파일은 피크만 맞춰져 있어 길고 밝은 소리가 훨씬 크게 들렸다.
+		pl.volume_db = {"heartbeat": -3.5, "heartbeat2": -7.5, "danger": -7.5, "caution": -8.5, "recover": -11.0, "grip_low": -8.0, "fanfare": -12.0, "grab_big": -2.0, "grab_mid": -1.0, "grab_small": 0.5, "step_foot": -4.5, "miss": -8.5, "land_soft": -4.5, "land_hard": -2.0}[name]
 		add_child(pl)
 		_sfx[name] = pl
 	var g := Gradient.new()
