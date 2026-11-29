@@ -297,7 +297,8 @@ func _end(session, limb: StringName, lift: float, pelvis_depth: float) -> Vector
 	var e2: Vector2 = session.limbs[limb].pos if stuck else _disp.get(limb, session.limbs[limb].pos)
 	# 떠 있는 손발: 잡을 수 있는 홀드에 가까울수록 벽 쪽으로 붙인다(docs/superpowers/specs/2026-11-19-1-feel-design.md §1.5)
 	var near := 1.0 if stuck else ReachMarker.lift_scale(ReachMarker.nearest_slot_dist(session.route, limb, e2, session.occupied()))
-	var z := Tuning.CONTACT_DEPTH if stuck else Tuning.CONTACT_DEPTH + (Tuning.FREE_ENDPOINT_LIFT + lift) * near
+	var cz := PoseSolver.contact_depth(e2)  # 지형 겉면(2026-11-29), 없으면 CONTACT_DEPTH
+	var z := cz if stuck else cz + (Tuning.FREE_ENDPOINT_LIFT + lift) * near
 	var key = session.limbs[limb].key
 	if stuck and not PoseSolver.is_hand(limb) and face_volume.has(key):
 		var ft := Vector3(e2.x, e2.y, Volumes.depth_at(face_volume[key], e2) + 0.03)
@@ -313,7 +314,7 @@ func _end(session, limb: StringName, lift: float, pelvis_depth: float) -> Vector
 		if c != null and c.grip_kind in [&"sidepull", &"gaston", &"undercling"]:
 			e2 -= (c.axis as Vector2).normalized() * WRIST_BEHIND
 	if not stuck and not PoseSolver.is_hand(limb):
-		z = maxf(Tuning.CONTACT_DEPTH, minf(z, pelvis_depth - FREE_FOOT_FRONT))
+		z = maxf(cz, minf(z, pelvis_depth - FREE_FOOT_FRONT))
 	if not stuck and PoseSolver.is_hand(limb):
 		z = lerpf(z, pelvis_depth - HANG_FRONT, float(_hang.get(limb, 0.0)))
 	if not stuck:  # 볼륨 위를 지나는 떠 있는 손발은 겉면 앞으로(2026-11-28: 볼륨을 가로질러 뻗는 손목이 볼륨 속 21cm)
@@ -330,13 +331,16 @@ const VOLUME_BODY_R := 0.12      # 몸통·머리 반지름: 볼륨 옆 이만�
 
 ## 몸통이 볼륨 위에 있으면 골반 깊이 하한(볼륨 겉면 + 몸통 두께). 골반에서 머리까지·좌우 0.15m를 본다. 볼륨이 없으면 0.
 static func volume_floor(route, pos: Vector2, up: Vector3) -> float:
-	if route.volumes.is_empty():
+	var terrain: Array = route.terrain
+	if route.volumes.is_empty() and terrain.is_empty():
 		return 0.0
 	var u := Vector2(up.x, up.y)
 	var f := 0.0
 	for h in [0.0, CHEST_UP * 0.5, CHEST_UP, HEAD_UP]:
 		for dx in [-0.15, 0.0, 0.15]:
 			var p: Vector2 = pos + u * float(h) + Vector2(float(dx), 0.0)
+			if not terrain.is_empty():  # 지형(2026-11-29): 몸통·머리가 지형 겉면 앞에
+				f = maxf(f, Terrain.depth_of(terrain, p) + VOLUME_BODY_CLEAR)
 			for v in route.volumes:
 				if Volumes.contains(v, p, VOLUME_BODY_R):  # 옆에 붙어도 몸통·머리 두께만큼은 걸친다
 					var hs := Volumes.side(v) * 0.5
@@ -353,7 +357,7 @@ static func volume_floor(route, pos: Vector2, up: Vector3) -> float:
 ## 점수는 팔다리마다 LimbIK.local_violation(지금 굽힘 쪽에서 가능한 자세가 있는가)의 합.
 func _choose(session, body, attached: Dictionary, up: Vector3) -> Dictionary:
 	if _target.is_empty():
-		_target = {"depth": Tuning.PELVIS_DEPTH_PREFERRED, "lift": {}, "twist": 0.0}
+		_target = {"depth": PoseSolver.pelvis_preferred(body.pos), "lift": {}, "twist": 0.0}
 	var tw: float = _target.twist
 	var r := _depth_range(body, attached, tw)
 	if not r.is_finite() and tw != 0.0:
@@ -361,8 +365,8 @@ func _choose(session, body, attached: Dictionary, up: Vector3) -> Dictionary:
 		_target.twist = 0.0
 		r = _depth_range(body, attached, tw)
 	if not r.is_finite():
-		r = Vector2(Tuning.PELVIS_DEPTH_PREFERRED, Tuning.PELVIS_DEPTH_PREFERRED)
-	var start := clampf(Tuning.PELVIS_DEPTH_PREFERRED, r.x, r.y)
+		r = Vector2(PoseSolver.pelvis_preferred(body.pos), PoseSolver.pelvis_preferred(body.pos))
+	var start := clampf(PoseSolver.pelvis_preferred(body.pos), r.x, r.y)
 	_target.depth = clampf(float(_target.depth), r.x, r.y)
 	for limb in PoseSolver.LIMBS:
 		if not _free(session, limb) or not _target.lift.has(limb):
@@ -410,7 +414,7 @@ func _choose(session, body, attached: Dictionary, up: Vector3) -> Dictionary:
 				var rc := _depth_range(body, attached, cand)
 				if not rc.is_finite():
 					continue
-				for dpt in [rc.y, clampf(Tuning.PELVIS_DEPTH_PREFERRED, rc.x, rc.y), (rc.x + rc.y) * 0.5]:
+				for dpt in [rc.y, clampf(PoseSolver.pelvis_preferred(body.pos), rc.x, rc.y), (rc.x + rc.y) * 0.5]:
 					var res := _score_depth(session, body, up, dpt, _target.lift, false, cand)
 					if res.total + TWIST_COST * absf(cand) < best_cost:
 						best_cost = res.total + TWIST_COST * absf(cand)
@@ -443,7 +447,7 @@ func _relax_twist(session, body, attached: Dictionary, up: Vector3) -> void:
 	var rc := _depth_range(body, attached, cand)
 	if not rc.is_finite():
 		return
-	for dpt in [clampf(float(_target.depth), rc.x, rc.y), clampf(Tuning.PELVIS_DEPTH_PREFERRED, rc.x, rc.y)]:
+	for dpt in [clampf(float(_target.depth), rc.x, rc.y), clampf(PoseSolver.pelvis_preferred(body.pos), rc.x, rc.y)]:
 		var res := _score_depth(session, body, up, dpt, _target.lift, true, cand)
 		if res.total <= 0.0:
 			_target = {"depth": dpt, "lift": res.lift, "twist": cand}

@@ -101,6 +101,51 @@ func _fold_strip(a: Vector2, b: Vector2, from_s: float, to_s: float, fine := STR
 	return st.commit()
 
 
+## 지형 벽(2026-11-29): 접힌 띠를 가로·세로 TERRAIN_CELL 격자로 나눠 지형 깊이(Terrain)만큼 벽 법선으로 민다.
+## 세로는 띠 칸(strip_rows)에 지형이 걸친 높이만 TERRAIN_CELL마다 더 나눈다. 정점을 같이 써서(색인) 법선이 부드럽다.
+## a·b·from_s·to_s는 _fold_strip과 같다(a = 오른쪽, b = 왼쪽, (x, z)). UV = (a에서 잰 가로 거리 + a.x, s)로 같은 무늬.
+static func terrain_mesh(f: WallProfile, bumps: Array, a: Vector2, b: Vector2, from_s: float, to_s: float) -> ArrayMesh:
+	var lo := INF
+	var hi := -INF
+	for t in bumps:
+		lo = minf(lo, float(t.y) - float(t.ry))
+		hi = maxf(hi, float(t.y) + float(t.ry))
+	var rows: Array = Array(strip_rows(f, from_s, to_s))
+	var y := ceilf(lo / TERRAIN_CELL) * TERRAIN_CELL
+	while y < hi:
+		if y > from_s and y < to_s:
+			rows.append(y)
+		y += TERRAIN_CELL
+	rows.sort()
+	var n_col := maxi(1, int(ceil(absf(a.x - b.x) / TERRAIN_CELL)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in rows:
+		for c in n_col + 1:
+			var x := lerpf(a.x, b.x, float(c) / n_col)
+			st.set_uv(Vector2(a.x + absf(x - a.x), s))
+			st.set_color(terrain_shade(bumps, Vector2(x, s)))
+			st.add_vertex(f.point(Vector3(x, s, lerpf(a.y, b.y, float(c) / n_col) + Terrain.depth_of(bumps, Vector2(x, s)))))
+	var w := n_col + 1
+	for i in rows.size() - 1:
+		for c in n_col:
+			var q := [i * w + c, i * w + c + 1, (i + 1) * w + c + 1, (i + 1) * w + c]  # _fold_strip의 [a·sa, b·sa, b·sb, a·sb]와 같은 감김
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.add_index(q[k])
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+## 지형 그늘(정점 색): 툰 빛은 몇 단계뿐이라 완만한 혹이 안 보였다. 위를 보는 면은 밝게, 아래를 보는 면과 움푹한 안쪽은 어둡게.
+static func terrain_shade(bumps: Array, p: Vector2) -> Color:
+	var g := Terrain.gradient_of(bumps, p)
+	var ny := -g.y / sqrt(1.0 + g.length_squared())  # 면 법선의 위쪽 성분(윗면 +, 아랫면 −)
+	var v := 1.0 + 0.28 * ny - 0.6 * clampf(-Terrain.depth_of(bumps, p), 0.0, 0.25)
+	return Color(v, v, v)
+
+
+const TERRAIN_CELL := 0.05
 const STRIP_FINE := 0.05   # 꺾이는 곳의 띠 칸 높이(m)
 const STRIP_FLAT := 4.0    # 곧은 곳의 띠 칸 최대 높이(m)
 
@@ -276,7 +321,11 @@ func _build_wall() -> void:
 	var st: Dictionary = _style()
 	var wall_m := _wall_mat(st.wall, st.wall_shade)
 	# 앞면이 카메라 쪽(Godot 앞면 = 시계 방향 감김)이 되게 오른쪽 → 왼쪽으로 잇는다
-	var wall := _mesh(_fold_strip(Vector2(half_w, -0.02), Vector2(-half_w, -0.02), -0.6, top), wall_m, true)
+	var wall_mesh := _fold_strip(Vector2(half_w, -0.02), Vector2(-half_w, -0.02), -0.6, top) if logic.route.terrain.is_empty() \
+		else terrain_mesh(fold, logic.route.terrain, Vector2(half_w, -0.02), Vector2(-half_w, -0.02), -0.6, top)  # 지형(2026-11-29)
+	if not logic.route.terrain.is_empty():
+		wall_m.set_shader_parameter("vertex_shade", true)
+	var wall := _mesh(wall_mesh, wall_m, true)
 	wall_root.add_child(wall)
 	# 바닥 매트(윗면 y = MAT_TOP_Y, 낙하 인형이 같은 값을 쓴다): 1m 이음선. 2026-11-25 사용자 "벽·주변 사물 개선":
 	# 벽과 같은 회갈색이라 바닥과 벽이 갈리지 않아 남색 크래시 패드로(실내 암장 흔한 색, 홀드 색과 겹치지 않음)
@@ -668,6 +717,10 @@ func _add_hold(key: String) -> void:
 	var vol := Volumes.at(logic.route.volumes, p)
 	var mz := 0.0 if vol.is_empty() else Volumes.depth_at(vol, p)
 	var face := Basis() if vol.is_empty() else Basis(Quaternion(Vector3(0, 0, 1), Volumes.normal_at(vol, p)))
+	if vol.is_empty() and not logic.route.terrain.is_empty():  # 지형 위 홀드: 그 자리 깊이에, 면 법선 쪽으로 기울여(2026-11-29)
+		mz = Terrain.depth_of(logic.route.terrain, p)
+		var g := Terrain.gradient_of(logic.route.terrain, p)
+		face = Basis(Quaternion(Vector3(0, 0, 1), Vector3(-g.x, -g.y, 1.0).normalized()))
 	var hb := face * Basis(Vector3.BACK, ang + tilt)
 	_on_wall(hold, Vector3(p.x, p.y, mz), hb.scaled(Vector3.ONE * sc))
 	wall_root.add_child(hold)

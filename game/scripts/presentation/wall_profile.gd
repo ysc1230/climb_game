@@ -167,11 +167,13 @@ func nearest_s(p: Vector3) -> float:
 ## 밀면 자리가 바뀌므로 두 번 맞춘다. 벽 판 폭 밖도 같은 면으로 본다(옆으로 돌아도 벽 뒤로 못 감).
 func push_in_front(p: Vector3, gap: float, volumes: Array = []) -> Vector3:
 	for i in 2:
-		var f := frame(nearest_s(p))
-		var lz := (f.affine_inverse() * p).z
-		if lz >= gap:
+		var s := nearest_s(p)
+		var f := frame(s)
+		var l := f.affine_inverse() * p
+		var want := gap + Terrain.depth(Vector2(l.x, s))  # 지형 겉면 앞으로(2026-11-29)
+		if l.z >= want:
 			break
-		p += f.basis.z * (gap - lz)
+		p += f.basis.z * (want - l.z)
 	for v in volumes:  # 볼륨 앞으로도(2026-11-28: 볼륨 가까이 돌려 보면 카메라가 볼륨 속)
 		p = volume_push(v, p, gap)
 	return p

@@ -103,10 +103,10 @@ static func depth_near(vols: Array, p: Vector2, margin: float) -> float:
 			var h := side(v) * 0.5
 			var c := center(v)
 			best = maxf(best, depth_at(v, Vector2(clampf(p.x, c.x - h, c.x + h), clampf(p.y, c.y - h, c.y + h))))
-	return best
+	return best + Terrain.depth(p)  # 지형 겉면 위(2026-11-29, 화면 전용: 홀드 고리·발끝·누른 점)
 
 
 ## 점 p의 볼륨 겉면 깊이(볼륨 밖 0).
 static func mount_depth(vols: Array, p: Vector2) -> float:
 	var v := at(vols, p)
-	return 0.0 if v.is_empty() else depth_at(v, p)
+	return (0.0 if v.is_empty() else depth_at(v, p)) + Terrain.depth(p)  # 지형 겉면 위(2026-11-29)

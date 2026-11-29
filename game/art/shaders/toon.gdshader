@@ -22,6 +22,7 @@ uniform bool mat_pattern = false;
 uniform bool wall_uv = false;
 // 자연 암벽(2026-11-25 사용자 "자연 암벽으로 문제 하나"): 바위 얼룩·결·금·이끼를 벽면 좌표로, 법선을 울퉁불퉁하게(툰 명암이 바위처럼 갈림).
 uniform bool rock_pattern = false;
+uniform bool vertex_shade = false;  // 지형 벽(2026-11-29): 정점 색(윗면 밝게, 아랫면·움푹한 안쪽 어둡게)을 곱한다
 uniform float rock_bump = 1.5;  // 법선 흔들기 세기(비스듬히 빛 받는 옆벽은 0: 줄무늬가 생김)
 uniform vec4 bolt_color : source_color = vec4(0.19, 0.16, 0.13, 1.0);
 
@@ -93,6 +94,9 @@ void fragment() {
 		vec3 q = floor(lpos * 140.0);
 		float n = hash(q.xy + q.z * 17.0);
 		c *= n > 0.9 ? 0.82 : (n < 0.08 ? 1.08 : 1.0);
+	}
+	if (vertex_shade) {
+		c *= COLOR.rgb;
 	}
 	ALBEDO = c;
 }
