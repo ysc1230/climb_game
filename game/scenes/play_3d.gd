@@ -261,26 +261,6 @@ static func wall_half_width(slots: Dictionary) -> float:
 	return w
 
 
-## 벽 위 장식 볼륨 자리 [x, y, 크기]. 벽 가장자리(바깥 0.35m 안)에 두되 어떤 홀드와도 겹치지 않게
-## (중심 거리 ≥ 장식 크기 + 0.35m) 고른다. 자리가 없으면 그 장식은 뺀다(2026-11-18 사용자: "홀드가 아닌 것은 벽 밖에
-## 두거나 홀드와 절대 겹치지 않게").
-static func deco_spots(slots: Dictionary, half_w: float, top: float, r: RandomNumberGenerator, count := 5) -> Array:
-	var out := []
-	for k in count:
-		var size := r.randf_range(0.25, 0.45)
-		for attempt in 20:
-			var p := Vector2((1 if k % 2 == 0 else -1) * r.randf_range(half_w - 0.35, half_w - 0.1), r.randf_range(0.5, top - 1.5))
-			var clear := true
-			for key in slots:
-				if p.distance_to(slots[key].pos) < size * 0.8 + 0.35:
-					clear = false
-					break
-			if clear:
-				out.append([p.x, p.y, size])
-				break
-	return out
-
-
 const WALL_PLY := Color("c27a52")   # 합판 판넬(참고 그림의 주황 합판, 0.20까지)
 const VOLUME_SAND := Color("d2b07a")  # 볼륨(모래·황토색, 0.20까지)
 ## 벽 꾸밈(2026-11-25 사용자 "벽이 너무 예쁘지 않아" → 설계자 추천 실내 암장): 문제 JSON wall_style.
@@ -378,57 +358,7 @@ func _build_wall() -> void:
 	volume_nodes.clear()
 	for v in logic.route.volumes:
 		_add_route_volume(v)
-	# 볼륨: 벽에 붙은 삼각기둥·상자(볼트). 벽 가장자리, 홀드와 겹치지 않는 자리에만(deco_spots)
-	var k := 0
-	if logic.route.wall_style == "rock":
-		return  # 자연 암벽에는 볼륨(인공 덩어리)이 없다
-	for d in deco_spots(logic.route.slots, half_w, top, rng):
-		_add_volume(Vector2(d[0], d[1]), d[2], k % 2 == 0)
-		k += 1
-
-
-## 벽에 붙은 볼륨 하나. tri: 삼각기둥(세로 능선이 벽에서 튀어나옴), 아니면 납작한 상자. 겉면에 볼트 머리 몇 개.
-func _add_volume(p: Vector2, size: float, tri: bool) -> void:
-	var vols: Array = _style().volumes
-	var vc: Color = vols[rng.randi() % vols.size()]
-	var m := _toon(vc.darkened(rng.randf() * 0.12), vc.darkened(0.5))  # 홀드보다 먼저 눈에 띄지 않게
-	m.set_shader_parameter("speckle", logic.route.wall_style != "rock")
-	m.set_shader_parameter("rock_pattern", logic.route.wall_style == "rock")
-	var out := size * (0.7 if tri else 0.45)
-	var v: MeshInstance3D
-	if tri:
-		# 가로 능선: 윗빗면은 밝고 아랫빗면은 그늘(주광이 위에서) — 정면 카메라에서도 입체로 읽힌다
-		v = _mesh(_prism(Vector3(size, out, size * 1.5)), m, true)
-		_on_wall(v, Vector3(p.x, p.y, -0.02 + out * 0.5), Basis(Vector3(0, 0, 1), PI / 2.0 + deg_to_rad(rng.randf_range(-10, 10))) * Basis(Vector3(1, 0, 0), PI / 2.0))
-	else:
-		# 네모뿔(밑면이 벽에 붙음): 납작한 밝은 상자에 볼트 점 셋은 "…" 이름표처럼 보였다(2026-11-25 사용자 "주변 사물 개선")
-		var pyr := CylinderMesh.new()
-		pyr.radial_segments = 4
-		pyr.rings = 1
-		pyr.bottom_radius = size * 0.7
-		pyr.top_radius = size * 0.08
-		pyr.height = out * 0.7
-		v = _mesh(pyr, m, true)
-		_on_wall(v, Vector3(p.x, p.y, -0.02 + out * 0.35), Basis(Vector3.BACK, deg_to_rad(rng.randf_range(0, 90))) * Basis(Vector3.RIGHT, PI / 2.0))
-	wall_root.add_child(v)
-	return  # 볼트 머리는 그리지 않는다: 점 셋이 "…" 이름표처럼 보였다(2026-11-25)
-	var bolt_m := _toon(INK, INK)
-	for i in 3:
-		var b := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.012
-		cyl.bottom_radius = 0.012
-		cyl.height = 0.006
-		cyl.radial_segments = 6
-		b.mesh = cyl
-		b.material_override = bolt_m
-		var t := (float(i) - 1.0) * 0.35
-		if tri:
-			# 윗빗면 가운데 줄
-			_on_wall(b, Vector3(p.x + t * size, p.y + size * 0.25, -0.02 + out * 0.5 + 0.004), Basis(Vector3.RIGHT, PI / 2.0))
-		else:
-			_on_wall(b, Vector3(p.x + t * size * 0.6, p.y + size * 0.2, -0.02 + out * 0.6 + 0.004), Basis(Vector3.RIGHT, PI / 2.0))
-		wall_root.add_child(b)
+	# 장식 볼륨(가장자리 상자·삼각)은 없앴다(2026-11-29 사용자: 홀드를 옮기거나 벽을 늘릴 때마다 생겨 볼륨과 헷갈림)
 
 
 ## 이웃 벽(배경, 판정 없음): 옆벽 바깥에 다른 등반 벽 두 면. 시점을 넓히거나 돌려도 회색 빈 공간 대신 암장 안처럼 보인다.

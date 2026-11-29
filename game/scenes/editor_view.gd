@@ -29,7 +29,7 @@ var _walls_sig := ""
 var _dt := 0.0
 var _built: Array = []                  # _build_wall이 만든 것(벽·옆벽·방·매트 …): 벽이 바뀔 때만 지우고 다시
 var _wall_key := ""                     # 벽을 다시 접을 때를 가리는 열쇠(각도 구간·높이)
-var _deco_key := ""                     # 벽 장식을 다시 놓을 때를 가리는 열쇠(가장자리 홀드 자리)
+var _deco_key := ""                     # 벽을 다시 만들 때를 가리는 열쇠(볼륨·지형)
 var _hold_sig := {}                     # 슬롯 키 → 모양 열쇠(자리·종류·크기·방향·합손·탑). 같으면 다시 만들지 않는다
 
 
@@ -53,8 +53,8 @@ func rebuild(d: RouteDraft) -> void:
 	logic.route = d.layout_route()
 	Terrain.current = logic.route.terrain  # 지형(2026-11-29): 홀드·몸·카메라 깊이가 읽는다(세션 없이 그리는 만들기 화면)
 	var key := str([d.walls, d.max_y()])
-	# 벽 장식(볼륨)은 벽 가장자리(|x| ≥ 1.2m)에 홀드와 0.71m 넘게 떨어져 놓인다: 그 안에 들 수 있는 가장자리 홀드가 바뀌면 다시 놓는다
-	var deco := str(d.holds.filter(func(h): return absf(h.x) > 0.49).map(func(h): return [h.x, h.y])) + str(d.volumes) + str(d.terrain)  # 볼륨·지형도 벽과 함께 다시
+	# 볼륨·지형이 바뀌면 벽을 다시 만든다(장식 볼륨은 2026-11-29에 없애 홀드를 옮겨도 벽은 그대로)
+	var deco := str(d.volumes) + str(d.terrain)
 	var refold := fold == null or key != _wall_key
 	if refold or deco != _deco_key:
 		if refold:
