@@ -90,6 +90,10 @@ var _grip_label := {}       # 패드로 잡은 순간 손 옆 품질 문구 {pos
 var _tips_pending: Array[String] = []  # 처음 한 번 안내 대기열(docs/33 §5)
 var _saw_danger := false    # 이번 위험을 겪었는가(끝나면 TIP_DANGER)
 var _reach_fails := 0       # 이번 시도에서 "닿지 않음·체중 이동" 거부 수(TIP_BODY)
+const HOLD_FEEDBACK_SECONDS := 1.3
+var _previous_miss := {}  # 손발별 직전 실패의 슬롯·사유
+var _hold_feedback := {}
+var _hold_feedback_left := 0.0
 ## 처음 한 번 안내 문구(docs/33 §5). 튜토리얼 안에서는 나오지 않는다.
 const TIPS := {
 	"caution": "노란 패드는 떼지 마세요",
@@ -469,6 +473,7 @@ func _after_reset(reason: String, ticks := 120) -> void:
 	danger.reset()
 	_saw_danger = false
 	_reach_fails = 0
+	_clear_hold_feedback()
 	rescue_left = RESCUE_PER_ATTEMPT
 	_rescue_anim = {}
 	_safe_pose = {}
@@ -596,6 +601,7 @@ func _rescue() -> void:
 		_flash("지금은 도울 동작이 없어요")
 		return
 	pose["stamina"] = session.rules.stamina.duplicate()  # 팔 힘은 그대로(쉬는 꼼수 방지)
+	_clear_hold_feedback()
 	_apply(router.cancel_all())
 	if tutorial == null:
 		rescue_left -= 1  # 튜토리얼 연습은 횟수를 쓰지 않는다(반복해서 익힘)
@@ -932,6 +938,7 @@ func _pause(manual := false) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	_hold_feedback_left = maxf(0.0, _hold_feedback_left - _delta)
 	if message_ticks > 0:
 		message_ticks -= 1
 	if not cam_view_ok(route, cam_yaw, cam_pitch, cam_y):  # 오르며 카메라 높이 벽 각이 바뀌어 벗어나면 처음 시점 쪽으로 천천히
@@ -1332,6 +1339,7 @@ func _draw_hud(size: Vector2) -> void:
 	_draw_ghosts()
 	_draw_grip_warnings()
 	_draw_preview_labels()
+	_draw_hold_feedback()
 	var y := size.y - 20 * ui_k
 	if tutorial == null and game != null and game.progress.display_on("dev_info"):  # 폰에서 프레임을 보려고(2026-11-26 최적화 점검)
 		draw_string(font, Vector2(size.x * 0.25, y), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * ui_k), Color(1, 1, 1, 0.8))
@@ -2180,6 +2188,64 @@ func _draw_grip_warnings() -> void:
 			_outlined(c + Vector2(-100 * ui_k, -r - 10 * ui_k), "힘 빠짐!", 26, 200 * ui_k, col, Color(0, 0, 0, 0.8), true)  # 한마디(2026-11-29)
 
 
+func _clear_hold_feedback() -> void:
+	_previous_miss.clear()
+	_hold_feedback = {}
+	_hold_feedback_left = 0.0
+
+
+## 같은 손발로 같은 슬롯에서 같은 이유로 연속 두 번 놓칠 때만 표시한다.
+func _hold_feedback_event(ev: Dictionary) -> void:
+	if ev.type == "fall":
+		_clear_hold_feedback()
+		return
+	if tutorial != null or not warnings or session.falling or route.mode != "general":
+		return
+	if ev.type not in ["grab", "miss"]:
+		return
+	var limb: StringName = ev.limb
+	var previous: Dictionary = _previous_miss.get(limb, {})
+	_previous_miss.erase(limb)
+	if ev.type == "grab":
+		if _hold_feedback.get("limb") == limb:
+			_hold_feedback_left = 0.0
+		return
+	if not ev.has("slot") or ev.reason not in [GripCheck.OUT_OF_REACH, GripCheck.NEED_WEIGHT_SHIFT]:
+		return
+	if previous.get("slot") == ev.slot and previous.get("reason") == ev.reason:
+		_hold_feedback = ev
+		_hold_feedback_left = HOLD_FEEDBACK_SECONDS
+	else:
+		_previous_miss[limb] = ev
+
+
+func _draw_hold_feedback() -> void:
+	if _hold_feedback_left <= 0.0 or paused or session.falling or session.selecting or danger.danger:
+		return
+	if overlay.blocking() or route_preview != null or demo != null or celebrate_left > 0.0:
+		return
+	var alpha := clampf(_hold_feedback_left / 0.35, 0.0, 1.0)
+	if _hold_feedback.reason == GripCheck.OUT_OF_REACH:
+		var from := w2s(_hold_feedback.endpoint)
+		var to := w2s(_hold_feedback.target)
+		var col := Color(Color("ffd78c"), alpha)
+		draw_dashed_line(from, to, Color(0.07, 0.05, 0.03, alpha), 6.0 * ui_k, 8.0 * ui_k)
+		draw_dashed_line(from, to, col, 3.0 * ui_k, 8.0 * ui_k)
+		draw_arc(to, 9.0 * ui_k, 0, TAU, 24, col, 2.5 * ui_k, true)
+		return
+	var from := w2s(_hold_feedback.pelvis)
+	var delta := w2s(_hold_feedback.shift_to) - from
+	if delta.length_squared() < 1.0:
+		return
+	var forward := delta.normalized()
+	var tip := from + forward * clampf(delta.length(), 26.0 * ui_k, 85.0 * ui_k)
+	var back := tip - forward * 13.0 * ui_k
+	var side := forward.orthogonal() * 7.0 * ui_k
+	var arrow := PackedVector2Array([from, tip, back + side, tip, back - side])
+	draw_polyline(arrow, Color(0.02, 0.08, 0.09, alpha), 7.0 * ui_k, true)
+	draw_polyline(arrow, Color(Color("a6e8e1"), alpha), 4.0 * ui_k, true)
+
+
 ## 이번 틱에 새로 생긴 잡기·헛놓기 사건으로 소리·진동·가루(GrabFeel, docs/superpowers/specs/2026-11-19-1-feel-design.md §1.4).
 func _feel_tick() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
@@ -2187,6 +2253,7 @@ func _feel_tick() -> void:
 	for ev in session.technique_log:
 		if int(ev.seq) <= _feel_seq:
 			continue
+		_hold_feedback_event(ev)
 		var key := str(ev.get("key", ""))
 		var f := GrabFeel.pick(ev, route.slots.get(key, {}))
 		if f.is_empty():

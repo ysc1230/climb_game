@@ -311,8 +311,8 @@ static func aimed_slot(slots: Dictionary, requested: Vector2) -> String:
 	return best
 
 
-## 잡기 거부 사유. 잡을 수 있으면 &"".
-static func reject_reason(slots: Dictionary, limb: StringName, endpoint: Vector2, requested: Vector2, pelvis: Vector2, angle_deg: float, attached: Dictionary, occupied: Dictionary, feet: Array, yaw_deg: float = 0.0) -> StringName:
+## 잡기 거부 사유. 잡을 수 있으면 &"". details를 넘기면 표시용 목표와 체중 이동 위치를 함께 기록한다.
+static func reject_reason(slots: Dictionary, limb: StringName, endpoint: Vector2, requested: Vector2, pelvis: Vector2, angle_deg: float, attached: Dictionary, occupied: Dictionary, feet: Array, yaw_deg: float = 0.0, details: Variant = null) -> StringName:
 	var key := aimed_slot(slots, requested)
 	if key.is_empty():
 		key = aimed_slot(slots, endpoint)
@@ -324,6 +324,9 @@ static func reject_reason(slots: Dictionary, limb: StringName, endpoint: Vector2
 	if found.is_empty():
 		return OCCUPIED
 	var sp: Vector2 = found.point
+	if details != null:
+		details["slot"] = key
+		details["target"] = sp
 	var with_new := attached.duplicate()
 	with_new[limb] = sp
 	if not PoseSolver.direction_ok(pelvis, angle_deg, limb, sp, yaw_deg):
@@ -333,6 +336,8 @@ static func reject_reason(slots: Dictionary, limb: StringName, endpoint: Vector2
 		var t := PoseSolver.find_target(pelvis, angle_deg, attached, feet, {}, {limb: sp}, NAN, 0.0, yaw_deg)
 		var tp := Vector2(t.x, t.y)
 		if PoseSolver.can_reach(tp, t.z, limb, sp, yaw_deg) and PoseSolver.is_valid(tp, t.z, with_new, yaw_deg):
+			if details != null:
+				details["shift_to"] = tp
 			return NEED_WEIGHT_SHIFT
 		return OUT_OF_REACH
 	if not PoseSolver.is_valid(pelvis, angle_deg, with_new, yaw_deg):

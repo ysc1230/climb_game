@@ -29,6 +29,53 @@ func _press(n: Node2D, index: int) -> void:
 	n._input(e)
 
 
+func test_hold_feedback_uses_repeated_pad_misses() -> void:
+	var n := _make()
+	var limb := PoseSolver.LH
+	var shoulder := PoseSolver.joint_position(n.session.body.pos, n.session.body.angle, limb, n.session.body.yaw)
+	var depth := PoseSolver.contact_dz_range() + Vector2.ONE * PoseSolver.joint_depth_offset(limb, n.session.body.yaw)
+	var reach := PoseSolver.planar_range(limb, depth.x, depth.y).y
+	var point := shoulder + Vector2(0.0, reach + 0.12)
+	var key := "G_V3_03/H03/hand_1"
+	var hand: Dictionary = n.session.limbs[limb]
+	n.route.slots[key].pos = point
+	for i in 2:
+		n._apply([{"type": "detach", "limb": limb}])
+		n._apply([{"type": "move", "limb": limb, "delta": point - hand.req}])
+		hand.pos = hand.req  # 더 끌지 않고 제한 위치에 도착한 뒤 놓는다.
+		n._apply([{"type": "release", "limb": limb}])
+		n._feel_tick()
+		runner.check((n._hold_feedback_left > 0.0) == (i == 1), "두 번째 놓침에서만 표시: %s" % [n.session.technique_log])
+	var miss: Dictionary = n._hold_feedback
+	runner.check(miss.get("reason") == GripCheck.OUT_OF_REACH and miss.get("slot") == key and miss.get("target") == point, "판정의 슬롯·접점 사용: %s" % [miss])
+	n._reset("")
+	runner.check(n._previous_miss.is_empty() and n._hold_feedback_left == 0.0, "다시 시작하면 이전 놓침을 지움")
+	runner.check(miss.get("type") == "miss", "표시만 지우고 원래 판정 이벤트는 보존")
+	n.free()
+
+
+func test_hold_feedback_is_specific_to_slot_limb_and_reason() -> void:
+	var n := _make()
+	var miss := {"type": "miss", "limb": PoseSolver.LH, "slot": "first", "reason": GripCheck.OUT_OF_REACH}
+	n._hold_feedback_event(miss)
+	var shift := miss.merged({"reason": GripCheck.NEED_WEIGHT_SHIFT, "pelvis": Vector2.ZERO, "shift_to": Vector2.RIGHT}, true)
+	n._hold_feedback_event(shift)
+	n._hold_feedback_event(shift.merged({"slot": "second"}, true))
+	n._hold_feedback_event(shift.merged({"limb": PoseSolver.RH, "slot": "second"}, true))
+	runner.check(n._hold_feedback_left == 0.0, "사유·홀드·손발이 바뀌면 두 번으로 세지 않음")
+	n._hold_feedback_event(shift.merged({"slot": "second"}, true))
+	runner.check(n._hold_feedback_left > 0.0 and n._hold_feedback.get("shift_to") == Vector2.RIGHT, "체중 이동 위치를 기록")
+	n._hold_feedback_event({"type": "grab", "limb": PoseSolver.LH})
+	runner.check(n._hold_feedback_left == 0.0 and not n._previous_miss.has(PoseSolver.LH), "잡기에 성공하면 해당 손발 표시를 지움")
+	n._hold_feedback_event({"type": "fall"})
+	runner.check(n._previous_miss.is_empty(), "추락하면 모든 손발의 기록을 지움")
+	n.warnings = false
+	n._hold_feedback_event(miss)
+	n._hold_feedback_event(miss)
+	runner.check(n._hold_feedback_left == 0.0 and n._previous_miss.is_empty(), "고급 난이도는 표시를 끔")
+	n.free()
+
+
 func test_pause_refused_during_preview() -> void:
 	var n := _make()
 	n.route_preview = RoutePreview.new(3.0, 1.0)

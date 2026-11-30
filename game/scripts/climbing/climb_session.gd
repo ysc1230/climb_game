@@ -326,11 +326,13 @@ func _try_grab(limb: StringName) -> void:
 			return
 		if forbid.is_empty() and _try_slot_swap(limb):
 			return
-		var reason := GripCheck.reject_reason(route.slots, limb, l.pos, l.req, body.pos, body.angle, attached(), occupied(), rules.feet_eligible, body.yaw)
+		var miss := {"type": "miss", "limb": limb, "endpoint": l.pos, "pelvis": body.pos}
+		var reason := GripCheck.reject_reason(route.slots, limb, l.pos, l.req, body.pos, body.angle, attached(), occupied(), rules.feet_eligible, body.yaw, miss)
 		var text := GripCheck.message(reason, limb)
 		if not text.is_empty():
 			messages.append(text)
-		_log_event({"type": "miss", "limb": limb, "reason": reason})  # 놓았는데 못 잡음(기술 수업의 "먼저 그냥 해 보기" 단계, docs/47)
+		miss["reason"] = reason
+		_log_event(miss)  # 기술 수업과 반복 놓침 표시가 같은 판정 결과를 읽는다
 		# 균형 발 예고가 있었고 놓는 순간에도 조건을 통과하면 그 위치를 유지(25 MV06)
 		if not PoseSolver.is_hand(limb) and rules.flag_ready.has(limb):
 			l.state = "Flag"
