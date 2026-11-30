@@ -58,7 +58,8 @@ var _pv_y := 0.0
 const LOOK_DIST_MIN := 1.1
 const LOOK_DIST_MAX := 3.6
 const LOOK_ROWS := [["body", "캐릭터"], ["hair", "헤어"], ["top", "상의"], ["bottom", "하의"], ["chalk", "초크백"], ["shoes", "클라이밍화"]]
-var choosing_level := false  # 난이도(초급·중급) 고르기 창. 처음 시작할 때와 오른쪽 위 [난이도] 버튼
+var choosing_level := false
+var choosing_first_hold := false
 const LEVEL_INFO := {
 	"beginner": {"name": "초급", "desc": ["떨어지기 전 버틸 시간 10배", "어떻게 버틸지 화면에 안내", "위험 게이지 눌러 자동 도움 3번"]},
 	"advanced": {"name": "고급", "desc": ["경고·알림이 없어요", "손 게이지와 몸의 균형만 보고", "스스로 판단해요"]},
@@ -91,9 +92,10 @@ func _ready() -> void:
 		course_id = ""
 	_look_ok = CharacterAssembler.load_catalog().model_compatible()
 	get_viewport().size_changed.connect(queue_redraw)
-	# 처음 시작: 난이도부터 고른다(2026-11-08). 고른 뒤 첫 실행이면 기본 조작 튜토리얼로.
-	choosing_level = progress.level == ""
-	if not choosing_level:
+	choosing_first_hold = progress.level == "" and progress.is_first_run() and not focus.get("choose_intro_level", false) \
+		and game.index.route(Progress.BASIC_TUTORIAL) != null
+	choosing_level = progress.level == "" and not choosing_first_hold
+	if progress.level != "":
 		_first_run_tutorial()
 	_maybe_grade_card()
 	queue_redraw()
@@ -183,6 +185,13 @@ func _tap(pos: Vector2) -> void:
 
 func _do(action: String, arg: String) -> void:
 	match action:
+		"first_hold":
+			game.first_hold_entry = true
+			game.play(Progress.BASIC_TUTORIAL)
+			return
+		"level_first":
+			choosing_first_hold = false
+			choosing_level = true
 		"level":
 			game.get_flow().set_level(arg)
 			choosing_level = false
@@ -325,7 +334,9 @@ func _draw() -> void:
 	if lv != "":
 		var r := Rect2(Vector2(size.x - MARGIN * k - 214 * k, 32 * k), Vector2(214, 52) * k)
 		_button(r, "난이도 " + str(LEVEL_INFO[lv].name), "level_open", "", 21)
-	if choosing_level:
+	if choosing_first_hold:
+		_draw_first_hold_choice(size)
+	elif choosing_level:
 		_draw_level_choice(size)
 	elif choosing_look:
 		_draw_look(size)
@@ -356,6 +367,19 @@ func _draw_key_art(size: Vector2) -> void:
 
 
 ## 난이도 고르기 창. 다른 버튼을 덮고(앞서 등록된 버튼은 지움) 카드 두 장만 누를 수 있다.
+func _draw_first_hold_choice(size: Vector2) -> void:
+	_buttons = []
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.04, 0.06, 0.72))
+	var panel := Rect2(size * 0.5 - Vector2(300, 152) * k, Vector2(600, 304) * k)
+	draw_style_box(_box(NIGHT, 26.0 * k, HAIR, 1.0), panel)
+	var x := panel.position.x
+	var y := panel.position.y
+	draw_string(font_b, Vector2(x, y + 72 * k), "처음 등반하기", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, int(46 * k), CHALK)
+	draw_string(font, Vector2(x, y + 116 * k), "홀드 하나를 잡아 보고 난이도를 골라요", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, int(26 * k), DIM)
+	_button(Rect2(Vector2(x + 72 * k, y + 149 * k), Vector2(456, 64) * k), "첫 홀드 잡기", "first_hold", "", 29, true)
+	_button(Rect2(Vector2(x + 72 * k, y + 230 * k), Vector2(456, 50) * k), "난이도 먼저 선택", "level_first", "", 24)
+
+
 func _draw_level_choice(size: Vector2) -> void:
 	_buttons = []
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.04, 0.06, 0.74))

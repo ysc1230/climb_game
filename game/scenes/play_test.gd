@@ -84,6 +84,7 @@ var game: Node
 var overlay := PlayOverlay.new()
 var tutorial: TutorialRunner
 var attempt := PlayAttempt.new()  # 이번 시도 시간·추락 수, 튜토리얼 "보기" 상태
+var first_hold_intro := false  # 난이도 선택 전 기본 조작 첫 단계만 진행
 var _tutorial_wait := false # 추락 뒤 단계 다시 시작을 추락 연출(respawn)까지 미룸
 var _tutorial_wait_next := false  # 그 추락이 목표를 채운 것(다음 단계)인가
 var _grip_label := {}       # 패드로 잡은 순간 손 옆 품질 문구 {pos, text, color, left}(docs/33 §7-5)
@@ -149,6 +150,9 @@ func _ready() -> void:
 	_build_feedback()
 	if route.wall_deg > 0.0 and tutorial != null:
 		_flash(CAM_HINT, 300)  # 기운 벽: 두 손가락 시점 안내(실험 앱). 일반 문제는 문구 없음(2026-11-29)
+	if game != null and route.route_id == Progress.BASIC_TUTORIAL:
+		first_hold_intro = game.first_hold_entry
+		game.first_hold_entry = false
 	_start_tutorial()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -410,6 +414,10 @@ func _start_tutorial() -> void:
 	overlay.can_skip = false
 	if overlay.has_list and route.course_slot == "tutorial" and not route.tutorial_steps.is_empty():
 		tutorial = TutorialRunner.new(route)
+		if route.route_id == Progress.BASIC_TUTORIAL and tutorial.steps.size() > 1 and not game.first_hold_pose.is_empty():
+			session.reset_to(game.first_hold_pose)
+			game.first_hold_pose = {}
+			tutorial.index = 1
 		tutorial.set_level("beginner" if beginner else "intermediate")  # 고급도 튜토리얼은 중급 단계로
 		_begin_step()  # 튜토리얼은 설명 화면 없이 바로 시작(2026-11-14 사용자)
 		overlay.can_skip = route.route_id == Progress.BASIC_TUTORIAL and game.progress.is_first_run()
@@ -815,8 +823,19 @@ func _overlay_action(act: String) -> void:
 			overlay.help_open = not overlay.help_open
 		"retry":
 			_retry()
+		"result_details":
+			if overlay.result.has("score"):
+				overlay.result_details = not overlay.result_details
+				queue_redraw()
 		"fall_retry":
 			_fall_retry()
+		"fall_review_open":
+			if overlay.fall_review_available and not overlay.fall_card.is_empty():
+				overlay.fall_review = true
+				queue_redraw()
+		"fall_review_close":
+			overlay.fall_review = false
+			queue_redraw()
 		"rescue":
 			_rescue()
 		"next_course":
@@ -831,8 +850,11 @@ func _overlay_action(act: String) -> void:
 				game.home()
 		"skip":
 			_end_tutorial_rules()
-			game.skip_basic()
-			game.home({"tab": "general", "grade": "V0"})
+			if first_hold_intro:
+				game.home({"tab": "general", "grade": "V0", "choose_intro_level": true})
+			else:
+				game.skip_basic()
+				game.home({"tab": "general", "grade": "V0"})
 		"general_v0":
 			_end_tutorial_rules()
 			game.home({"tab": "general", "grade": "V0"})  # V0 설명 카드는 홈이 처음 한 번 띄운다
@@ -840,6 +862,8 @@ func _overlay_action(act: String) -> void:
 
 ## 같은 문제를 처음부터(시간·추락 새로 셈, 튜토리얼은 첫 단계부터).
 func _retry() -> void:
+	if not overlay.result.is_empty():
+		session.falls = 0  # 완등 뒤 새 도전은 무추락 목표를 다시 달성할 수 있다
 	overlay.result = {}
 	paused = false
 	_end_tutorial_rules()
@@ -1068,6 +1092,11 @@ func _tutorial_tick(result: String, dt: float) -> bool:
 		_fall_cause = ""
 		return true
 	var act := tutorial.observe(session, result, dt)
+	if first_hold_intro and act in ["next", "done"]:
+		game.first_hold_pose = session.current_pose()
+		_end_tutorial_rules()
+		game.home({"tab": "general", "grade": "V0", "choose_intro_level": true})
+		return true
 	match act:
 		"next", "restart":
 			if result.begins_with("fall:"):
@@ -1119,6 +1148,7 @@ func _show_result() -> void:
 		if nid != "" and game.progress.route_lock_text(game.index.route(nid), game.index) == "":
 			r.next = nid
 	overlay.result = r
+	overlay.result_details = false
 	overlay.result_ms = Time.get_ticks_msec()
 	attempt.start(session.falls)
 
@@ -1151,6 +1181,9 @@ func _w2s_2d(p: Vector2) -> Vector2:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
+	if overlay.fall_review:
+		overlay.draw(self, size, ui_k, paused, false)
+		return
 	if not draw_world:
 		_draw_pads(size)
 		_draw_hud(size)
@@ -2399,6 +2432,8 @@ func on_fall_scene_done() -> void:
 
 
 func _fall_card_tick(delta: float) -> void:
+	if overlay.fall_review:
+		return
 	overlay.fall_left -= delta
 	if overlay.fall_left <= 0.0:
 		_fall_retry()
@@ -2407,6 +2442,8 @@ func _fall_card_tick(delta: float) -> void:
 ## 조언 카드를 누름: 처음 자세로 다시(새 시도).
 func _fall_retry() -> void:
 	overlay.fall_card = {}
+	overlay.fall_review = false
+	overlay.fall_review_available = false
 	fall_skip = false
 	paused = false
 	prepare_left = 0.0

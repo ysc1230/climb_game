@@ -24,6 +24,8 @@ var home_focus := {}
 var editing_route_id := ""
 ## 첫 실행 기본 조작 튜토리얼로 한 번 보냈는지(이번 실행 동안).
 var first_run_sent := false
+var first_hold_entry := false  # 홈의 첫 홀드 체험 버튼을 눌러 기본 조작을 시작한다
+var first_hold_pose := {}  # 난이도를 고른 뒤 기본 조작 2단계에서 이어 쓸 자세
 
 var _flow: PlayFlow
 var _share: ShareClient

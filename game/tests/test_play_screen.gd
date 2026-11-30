@@ -4,6 +4,7 @@ extends RefCounted
 
 var runner
 const PlayTest := preload("res://scenes/play_test.gd")
+const PlayOverlay := preload("res://scenes/play_overlay.gd")
 
 
 func _make() -> Node2D:
@@ -146,6 +147,45 @@ func test_fall_card_auto_retry() -> void:
 	runner.check(not n.overlay.fall_card.is_empty(), "시간 전에는 카드 그대로")
 	n._fall_card_tick(1.0)
 	runner.check(n.overlay.fall_card.is_empty(), "시간이 지나면 저절로 다시")
+	n.free()
+
+
+func test_fall_review_suspends_retry_timer() -> void:
+	var n := _make()
+	n._fall_advice = {"cause": "떨어졌어요", "advice": ""}
+	n.overlay.fall_review_available = true
+	n.on_fall_scene_done()
+	n._fall_card_tick(1.0)
+	var left: float = n.overlay.fall_left
+	n._overlay_action("fall_review_open")
+	n._fall_card_tick(10.0)
+	runner.check(n.overlay.fall_review and n.overlay.fall_left == left, "자세를 보는 동안 자동 재시작을 멈춤")
+	runner.check(n.overlay.tap(Vector2.ZERO) == "", "검토에서는 빈 곳을 눌러도 다시 시작하지 않음")
+	n._overlay_action("fall_review_close")
+	n._fall_card_tick(left + 0.1)
+	runner.check(n.overlay.fall_card.is_empty() and not n.overlay.fall_review_available, "조언으로 돌아오면 남은 시간으로 재시도")
+	n.free()
+
+
+func test_result_goal_uses_one_achievable_record() -> void:
+	var r := {"helped": true, "no_fall": false, "time": false, "time_limit": 32.0, "seconds": 50.0, "best_seconds": 42.0}
+	runner.check(PlayOverlay.next_goal(r) == "도움 없이 완등", "도움을 썼으면 도움 없이 완등")
+	r.helped = false
+	runner.check(PlayOverlay.next_goal(r) == "무추락 완등", "추락했으면 무추락 완등")
+	r.no_fall = true
+	runner.check(PlayOverlay.next_goal(r) == "32.0초 안에 완등", "기준 시간이 있으면 그 안에 도전")
+	r.time_limit = 0.0
+	runner.check(PlayOverlay.next_goal(r) == "42.0초보다 빠르게 완등", "기준이 없으면 개인 기록 기준")
+	var n := _make()
+	n.session.falls = 1
+	n._show_result()
+	runner.check(not n.overlay.result_details, "결과는 요약으로 열림")
+	n._overlay_action("result_details")
+	runner.check(n.overlay.result_details, "상세를 펼칠 수 있음")
+	n._overlay_action("retry")
+	n._show_result()
+	runner.check(n.overlay.result.no_fall, "완등 뒤 다시 도전하면 무추락을 달성할 수 있음")
+	runner.check(not n.overlay.result_details, "다음 결과에서는 요약으로 돌아옴")
 	n.free()
 
 

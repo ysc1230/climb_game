@@ -31,9 +31,12 @@ func _box(ci: CanvasItem, r: Rect2, k: float, fill := Color(0.051, 0.086, 0.125,
 ## 비어 있지 않으면 결과 오버레이 {seconds, falls, no_fall, time, time_limit, next, saved}.
 var result := {}
 var result_ms := 0
-## 떨어진 뒤 조언 카드 {cause, advice}. 화면 어디를 눌러도 다시 시작.
-var fall_card := {}  # 결과 카드가 뜬 시각(아래에서 0.25초 동안 올라옴)
-var fall_left := 0.0  # 조언 카드가 저절로 다시 시작하기까지 남은 초
+var result_details := false
+## 떨어진 뒤 조언 카드 {cause, advice}와 자세 보기 상태.
+var fall_card := {}
+var fall_left := 0.0
+var fall_review_available := false
+var fall_review := false
 ## 비어 있지 않으면 튜토리얼 시작 설명 카드 {title, purpose, when, how}. 탭하면 사라진다(그동안 플레이 멈춤).
 var tutorial: TutorialRunner
 var tutorial_done := false
@@ -68,16 +71,18 @@ func add_buttons(list: Array) -> void:
 
 ## 마지막으로 그린 버튼 중 pos를 덮는 것의 동작. 없으면 "".
 func tap(pos: Vector2) -> String:
-	if not fall_card.is_empty():
-		return "fall_retry"
 	for i in range(_buttons.size() - 1, -1, -1):
 		var b: Dictionary = _buttons[i]
+		if not fall_card.is_empty():
+			var actions := ["fall_review_close", "fall_retry"] if fall_review else ["fall_review_open", "fall_retry"]
+			if b.action not in actions:
+				continue
 		if b.has("circle"):  # 동그란 버튼 [중심, 반지름](위험 게이지 자동 도움)
 			if pos.distance_to(b.circle[0]) <= float(b.circle[1]):
 				return b.action
 		elif (b.rect as Rect2).has_point(pos):
 			return b.action
-	return ""
+	return "fall_retry" if not fall_card.is_empty() and not fall_review else ""
 
 
 static func format_seconds(s: float) -> String:
@@ -93,7 +98,10 @@ func draw(ci: CanvasItem, size: Vector2, k: float, paused: bool, selecting: bool
 		_draw_result(ci, size, k)
 		return
 	if not fall_card.is_empty():
-		_draw_fall_card(ci, size, k)
+		if fall_review:
+			_draw_fall_review(ci, size, k)
+		else:
+			_draw_fall_card(ci, size, k)
 		return
 	if not demo_bar.is_empty():
 		_draw_demo_bar(ci, size, k)
@@ -113,21 +121,72 @@ func draw(ci: CanvasItem, size: Vector2, k: float, paused: bool, selecting: bool
 		_draw_tutorial(ci, size, k)
 
 
-## 결과 카드(작업 3 §3.2, 휴대폰 가로): 왼쪽 총점·다섯 항목 막대, 오른쪽 시간·메달 칩, 아래 버튼.
+## 재도전 목표는 현재 완등에서 달성하지 못한 기록 중 하나를 고른다.
+static func next_goal(r: Dictionary) -> String:
+	if r.get("helped", false):
+		return "도움 없이 완등"
+	if not r.get("no_fall", false):
+		return "무추락 완등"
+	if float(r.get("time_limit", 0.0)) > 0.0 and not r.get("time", false):
+		return "%s 안에 완등" % format_seconds(r.time_limit)
+	var best := float(r.get("best_seconds", -1.0))
+	var seconds := float(r.get("seconds", 0.0))
+	var target := minf(best, seconds) if best > 0.0 else seconds
+	return "%s보다 빠르게 완등" % format_seconds(target) if target > 0.0 else ""
+
+
+## 완등 카드. 기본은 기록 요약과 재도전 목표, 펼치면 평가 항목과 메달을 표시한다.
 ## result: {seconds, falls, no_fall, time, time_limit, saved, next, score?, parts?, helped?, flash?, new_best_score?, new_best_time?, best_score?, best_seconds?}
 func _draw_result(ci: CanvasItem, size: Vector2, k: float) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
 	var rise := 1.0 - ease(clampf((Time.get_ticks_msec() - result_ms) / 250.0, 0.0, 1.0), 0.4)
 	var pw := minf(1040.0 * k, size.x - 40 * k)
-	var ph := minf(600.0 * k, size.y - 30 * k)
+	var ph := minf((600.0 if result_details else 370.0) * k, size.y - 30 * k)
 	var panel := Rect2(Vector2(size.x * 0.5 - pw * 0.5, size.y * 0.5 - ph * 0.5 + rise * size.y * 0.6), Vector2(pw, ph))
 	_box(ci, panel, k, Color(NIGHT, 0.97), LINE, 30)
 	var x := panel.position.x
 	var y := panel.position.y
-	var lw := pw * 0.55
-	ci.draw_string(font_b, Vector2(x + 36 * k, y + 62 * k), "완등!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(48 * k), SHOE)
+	ci.draw_string(font_b, Vector2(x + 36 * k, y + 68 * k), "완등!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(54 * k), SHOE)
+	if result_details:
+		_draw_result_details(ci, panel, k)
+	else:
+		_draw_result_summary(ci, panel, k)
+	if not result.get("saved", true):
+		ci.draw_string(font_b, Vector2(x, panel.end.y - 100 * k), "기록을 저장하지 못했어요", HORIZONTAL_ALIGNMENT_CENTER, pw, int(23 * k), Color("ff8a6a"))
+	var acts := []
+	if str(result.get("next", "")) != "":
+		acts.append(["다음 문제", "next"])
+	acts.append(["다시", "retry"])
 	if result.has("score"):
-		_draw_score(ci, Vector2(x + 36 * k, y + 80 * k), lw - 60 * k, k)
+		acts.append(["요약" if result_details else "점수 상세", "result_details"])
+	if has_list:
+		acts.append(["목록", "list"])
+	_button_row(ci, Rect2(Vector2(x + pw * 0.035, panel.end.y - 86 * k), Vector2(pw * 0.93, 64 * k)), acts, k)
+
+
+func _draw_result_summary(ci: CanvasItem, panel: Rect2, k: float) -> void:
+	var x := panel.position.x + 36 * k
+	var y := panel.position.y
+	var record := "시간  %s" % format_seconds(result.seconds)
+	if result.has("score"):
+		record += "     점수  %s / 100" % ScoreCalc.format(float(result.score))
+	ci.draw_string(font_b, Vector2(x, y + 126 * k), record, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 72 * k, int(31 * k), CHALK)
+	if result.get("new_best_time", false) or result.get("new_best_score", false):
+		ci.draw_string(font_b, Vector2(x, y + 67 * k), "새 최고 기록", HORIZONTAL_ALIGNMENT_RIGHT, panel.size.x - 72 * k, int(24 * k), Color("8fe388"))
+	var goal := next_goal(result)
+	if not goal.is_empty():
+		var card := Rect2(Vector2(x, y + 155 * k), Vector2(panel.size.x - 72 * k, 73 * k))
+		_box(ci, card, k, Color(1, 1, 1, 0.045), LINE, 18)
+		ci.draw_string(font_b, card.position + Vector2(22, 46) * k, "다음 목표", HORIZONTAL_ALIGNMENT_LEFT, 145 * k, int(24 * k), CREAM)
+		ci.draw_string(font_b, card.position + Vector2(164, 46) * k, goal, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 190 * k, int(29 * k), CHALK)
+
+
+func _draw_result_details(ci: CanvasItem, panel: Rect2, k: float) -> void:
+	var x := panel.position.x
+	var y := panel.position.y
+	var pw := panel.size.x
+	var lw := pw * 0.55
+	_draw_score(ci, Vector2(x + 36 * k, y + 80 * k), lw - 60 * k, k)
 	var rx := x + lw + 10 * k
 	var rw := pw - lw - 46 * k
 	var ty := y + 58 * k
@@ -138,8 +197,9 @@ func _draw_result(ci: CanvasItem, size: Vector2, k: float) -> void:
 		ci.draw_string(font, Vector2(rx, ty + 36 * k), "내 최고 %s" % format_seconds(float(result.best_seconds)), HORIZONTAL_ALIGNMENT_LEFT, -1, int(23 * k), Color(1, 1, 1, 0.72))
 	ty += 74 * k
 	var limit: float = result.get("time_limit", 0.0)
-	var chips := [["완등", true], ["플래시", bool(result.get("flash", false))], ["무추락", bool(result.no_fall)],
-		["시간(%s 안)" % format_seconds(limit) if limit > 0.0 else "시간(기준 없음)", bool(result.time)]]
+	var chips := [["완등", true], ["플래시", bool(result.get("flash", false))], ["무추락", bool(result.no_fall)]]
+	if limit > 0.0:
+		chips.append(["시간(%s 안)" % format_seconds(limit), bool(result.time)])
 	for c in chips:
 		var got: bool = c[1]
 		var r := Rect2(Vector2(rx, ty), Vector2(rw, 52 * k))
@@ -148,15 +208,6 @@ func _draw_result(ci: CanvasItem, size: Vector2, k: float) -> void:
 		ty += 62 * k
 	if bool(result.get("flash", false)):
 		ci.draw_string(font_b, Vector2(rx, ty + 18 * k), "한 번에 올랐어요!", HORIZONTAL_ALIGNMENT_LEFT, rw, int(22 * k), CREAM)
-	if not result.get("saved", true):
-		ci.draw_string(font_b, Vector2(x, panel.end.y - 100 * k), "기록을 저장하지 못했어요", HORIZONTAL_ALIGNMENT_CENTER, pw, int(23 * k), Color("ff8a6a"))
-	var acts := []
-	if str(result.get("next", "")) != "":
-		acts.append(["다음", "next"])
-	acts.append(["다시", "retry"])
-	if has_list:
-		acts.append(["목록", "list"])
-	_button_row(ci, Rect2(Vector2(x + pw * 0.15, panel.end.y - 90 * k), Vector2(pw * 0.7, 68 * k)), acts, k)
 
 
 const SCORE_ROWS := [["energy", "힘 아끼기", 30], ["stable", "안정", 25], ["precise", "정확한 손발", 20], ["technique", "기술", 15], ["finish", "마무리", 10]]
@@ -319,4 +370,15 @@ func _draw_fall_card(ci: CanvasItem, size: Vector2, k: float) -> void:
 	if tip != "":
 		y += 44 * k
 		ci.draw_string(font, Vector2(x, y), "※ " + tip, HORIZONTAL_ALIGNMENT_LEFT, tw, int(25 * k), CREAM)
+	if fall_review_available:
+		var review := Rect2(Vector2(x, panel.end.y - 57 * k), Vector2(226, 46) * k)
+		_button(ci, review, "마지막 자세 보기", "fall_review_open", k, false, 23)
 	ci.draw_string(font, Vector2(x, panel.end.y - 20 * k), "%d초 뒤 처음부터 다시 · 누르면 바로" % ceili(maxf(fall_left, 0.0)), HORIZONTAL_ALIGNMENT_RIGHT, tw, int(21 * k), Color(1, 1, 1, 0.65))
+
+
+func _draw_fall_review(ci: CanvasItem, size: Vector2, k: float) -> void:
+	var bar := Rect2(Vector2(size.x * 0.5 - 355 * k, size.y - 96 * k), Vector2(710, 76) * k)
+	_box(ci, bar, k, Color(NIGHT, 0.96), LINE, 24)
+	ci.draw_string(font_b, bar.position + Vector2(28, 49) * k, "추락 직전 자세", HORIZONTAL_ALIGNMENT_LEFT, 220 * k, int(28 * k), CHALK)
+	_button(ci, Rect2(bar.position + Vector2(244, 10) * k, Vector2(198, 56) * k), "조언 보기", "fall_review_close", k, false, 25)
+	_button(ci, Rect2(bar.position + Vector2(454, 10) * k, Vector2(228, 56) * k), "다시 시작", "fall_retry", k, true, 25)

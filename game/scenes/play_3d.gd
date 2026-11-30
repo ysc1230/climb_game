@@ -791,6 +791,9 @@ func _place_segment(part: MeshInstance3D, a: Vector3, b: Vector3, radius: float)
 func _process(delta: float) -> void:
 	if logic == null or logic.session == null:
 		return
+	if logic.overlay.fall_review:
+		_show_fall_pose()
+		return
 	_update_camera()
 	if _shake > 0.0:  # 높은 곳 착지 흔들림(0.4초쯤)
 		var s := Time.get_ticks_msec() / 1000.0
@@ -815,11 +818,38 @@ const WALL_Z := 0.02
 var fall_sim: FallSim = null
 var _fall_angle := 0.0
 var _last_t := {}
+var _fall_pose := {}
+
+
+## 낙하 직전 렌더링에 적용된 자세와 시점. 판정 상태는 그대로 둔다.
+func _capture_fall_pose() -> void:
+	var bones: Array[Transform3D] = []
+	var transforms := {}
+	if skeleton != null:
+		for i in skeleton.get_bone_count():
+			bones.append(skeleton.get_bone_pose(i))
+	else:
+		for key in parts:
+			transforms[key] = parts[key].transform
+	_fall_pose = {"camera": camera.transform, "root": char_root.transform, "bones": bones, "parts": transforms}
+	logic.overlay.fall_review_available = true
+
+
+func _show_fall_pose() -> void:
+	camera.transform = _fall_pose.camera
+	char_root.transform = _fall_pose.root
+	if skeleton != null:
+		for i in skeleton.get_bone_count():
+			skeleton.set_bone_pose(i, _fall_pose.bones[i])
+	else:
+		for key in parts:
+			parts[key].transform = _fall_pose.parts[key]
 
 
 ## 낙하 장면이면 인형 점, 아니면 평소 목표. 장면이 끝나면 logic에 알린다. 돌려주는 점은 캐릭터 틀(char_root) 좌표.
 func _fall_targets(delta: float) -> Dictionary:
 	if not logic.fall_request.is_empty() and fall_sim == null and not _last_t.is_empty():
+		_capture_fall_pose()
 		var req: Dictionary = logic.fall_request
 		var pins := {}
 		for hand in req.hands:
@@ -851,6 +881,7 @@ func _fall_targets(delta: float) -> Dictionary:
 			logic.on_fall_scene_done()
 		if logic.session.halted != &"fall" and not logic.session.falling:
 			fall_sim = null  # 다시 시작됨
+			_fall_pose = {}
 		return t
 	var t := _pose_targets(delta)
 	_last_t = t
