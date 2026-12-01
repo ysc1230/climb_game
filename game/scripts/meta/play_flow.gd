@@ -96,6 +96,7 @@ func finish_clear(seconds: float, falls: int, extra := {}) -> Dictionary:
 		"new_best_time": rec.new_best_time,
 		"best_score": c.get("best_score", -1),
 		"best_seconds": c.get("best_seconds", -1.0),
+		"record_changes": rec.get("record_changes", {}),
 		"no_fall": falls == 0,
 		"time": route.time_medal_seconds > 0.0 and seconds <= route.time_medal_seconds,
 		"seconds": seconds,

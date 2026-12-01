@@ -6,7 +6,7 @@ extends RefCounted
 ## 조정 버전(docs/09 tuning_version). 판정 수치·규칙이 바뀌면 올린다.
 ## 1: v0.4 거리 기반, 2: v0.5 방향·3D 거리·지지 하중, 3: v0.5 무브별 선호·의도 비용, 4: v0.6 접점 품질·그립 방식
 ## 7: 데드포인트 규칙 제거(2026-11-05 사용자 결정)
-const TUNING_VERSION := 11  # 2026-11-20 홀드 종류·크기·방향(작업 4). 10: 더미 몸(docs/39), 9: B안 몸(docs/35 §6)
+const TUNING_VERSION := 12  # 한 손 런지 추가
 
 const TICK_HZ := 60
 const DT := 1.0 / TICK_HZ
@@ -183,3 +183,12 @@ static func arm_range() -> Vector2:
 
 static func leg_range() -> Vector2:
 	return reach_range(LEG_UPPER, LEG_LOWER, KNEE_BEND_DEG, LEG_REACH_NOMINAL)
+
+
+const LUNGE_DOUBLE_TAP := 0.22
+const LUNGE_DRAG_MIN := 0.20
+const LUNGE_DRAG_MAX := 0.80
+const LUNGE_CROUCH := 0.12
+const LUNGE_TRAVEL := Vector2(0.12, 0.28)
+const LUNGE_TICKS := 20
+const LUNGE_COST := Vector2(6.0, 12.0)

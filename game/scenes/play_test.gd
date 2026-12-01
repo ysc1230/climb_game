@@ -177,6 +177,7 @@ var _attempt_top := -INF  # 이번 시도에서 가장 높이 올라간 골반 �
 ## 새 시도: 점수·자세 기록을 새로 하고 시도 수를 센다(튜토리얼 제외).
 func _new_attempt() -> void:
 	score_rec = ScoreRecorder.new()
+	score_rec.begin(session)
 	ghost_rec = GhostTrack.new()
 	_attempt_top = session.body.pos.y
 	ghost_best = null
@@ -732,7 +733,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			var limb := router._pad_at(event.position)
 			var attached_now: bool = limb != &"" and session.limbs[limb].state == "Attached"
-			_apply(router.touch_down(event.index, event.position, attached_now))
+			_apply(router.touch_down(event.index, event.position, attached_now, -1.0, tutorial == null and session.can_start_lunge(limb)))
 		else:
 			_apply(router.touch_up(event.index))
 	elif event is InputEventScreenDrag and not paused and not session.falling and _rescue_anim.is_empty():
@@ -895,6 +896,8 @@ func _apply(cmds: Array) -> void:
 		if session.limbs.has(c.limb):
 			was_dragging[c.limb] = session.limbs[c.limb].state == "Dragging"
 	session.apply_input(cmds)
+	if tutorial == null:
+		score_rec.observe_stamina(session)
 	for c in cmds:
 		if c.type == "release" and was_dragging.get(c.limb, false) and session.limbs[c.limb].state == "Attached":
 			var ct = session.limbs[c.limb].contact
@@ -1138,9 +1141,13 @@ func _show_result() -> void:
 		r["parts"] = sc.parts
 		r["helped"] = sc.helped
 		extra = {"score": sc.total, "parts": sc.parts, "helped": sc.helped, "ghost": ghost_rec.to_dict()}
+		if route.mode in ["general", "custom"]:
+			r["route_records"] = score_rec.route_records(route, attempt.seconds)
+			extra["route_records"] = r.route_records
+			extra["level"] = level
 	if overlay.has_list and game != null:
 		var rec: Dictionary = game.finish_clear(attempt.seconds, falls, extra)  # 메달은 기록한 쪽 판정을 그대로 쓴다
-		for key in ["no_fall", "time", "saved", "flash", "new_best_score", "new_best_time", "best_score", "best_seconds"]:
+		for key in ["no_fall", "time", "saved", "flash", "new_best_score", "new_best_time", "best_score", "best_seconds", "record_changes"]:
 			if rec.has(key):
 				r[key] = rec[key]
 		var flow: PlayFlow = game.get_flow()
@@ -1394,6 +1401,7 @@ func _draw_hud(size: Vector2) -> void:
 	_draw_tech_ui(size)
 	_draw_body_goal()
 	_draw_dyno()
+	_draw_lunge()
 	if draw_world:
 		_draw_grab_ready()  # 2D 시험 장면만. 3D 화면은 홀드 자체가 빛난다(play_3d)
 	var goal_key := _tutorial_goal_key()
@@ -2486,3 +2494,26 @@ func _draw_preview_title(a: float) -> void:
 	draw_string(font_b, Vector2(box.position.x, y), head, HORIZONTAL_ALIGNMENT_CENTER, w, int(40 * ui_k), Color(UI_SHOE, a))
 	draw_string(font_b, Vector2(box.position.x, y + 42 * ui_k), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(26 * ui_k), Color(UI_CHALK, 0.92 * a))
 	draw_string(font, Vector2(box.position.x, y + 80 * ui_k), "화면을 누르면 바로 시작", HORIZONTAL_ALIGNMENT_CENTER, w, int(22 * ui_k), Color(UI_CHALK, 0.66 * a))
+
+
+func _draw_lunge() -> void:
+	var preview := session.lunge_preview()
+	if preview.is_empty():
+		return
+	var ink: Color = LIMB_COLORS[preview.hand]
+	var key: String = preview.target
+	if not key.is_empty():
+		var p := w2s(route.slot_pos(key))
+		draw_arc(p, 31 * ui_k, 0, TAU, 40, Color(0, 0, 0, 0.65), 8 * ui_k, true)
+		draw_arc(p, 31 * ui_k, 0, TAU, 40, ink, 4 * ui_k, true)
+	var touch := router.lunge_touch()
+	if touch.is_empty():
+		return
+	draw_circle(touch.origin, touch.radius, Color(0, 0, 0, 0.48))
+	draw_arc(touch.origin, touch.radius, 0, TAU, 36, ink, 2 * ui_k, true)
+	_outlined(touch.origin + Vector2(-70, 8) * ui_k, "취소", 23, 140 * ui_k, Color.WHITE, Color.BLACK, true)
+	var label := "더 당기세요"
+	if preview.ready:
+		label = "방향을 바꿔 보세요" if key.is_empty() else "놓으면 런지 · 힘 −%d" % roundi(preview.cost)
+	var at := w2s(session.body.pos) + Vector2(-215, -70) * ui_k
+	_outlined(at, label, 25, 430 * ui_k, ink, Color.BLACK, true)

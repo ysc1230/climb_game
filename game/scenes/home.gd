@@ -129,6 +129,7 @@ func _set_tab(t: String) -> void:
 var grade_card := ""
 ## 기록 지우기 확인 창의 문제 ID("" = 닫힘, 작업 3 §3.3).
 var wipe_ask := ""
+var records_route := ""
 
 
 func _maybe_grade_card() -> void:
@@ -140,6 +141,9 @@ func _maybe_grade_card() -> void:
 
 ## 창(등급 설명·기록 지우기 확인): 그 창의 버튼만 누를 수 있다.
 func _draw_modals(size: Vector2) -> void:
+	if records_route != "":
+		_draw_route_records(size)
+		return
 	if grade_card == "" and wipe_ask == "":
 		return
 	_buttons = []
@@ -224,7 +228,12 @@ func _do(action: String, arg: String) -> void:
 		"grade_card_ok":
 			game.get_flow().mark_tip(GradeInfo.tip_id(grade_card))
 			grade_card = ""
+		"records_open":
+			records_route = arg
+		"records_close":
+			records_route = ""
 		"wipe_ask":
+			records_route = ""
 			wipe_ask = arg
 		"wipe_yes":
 			game.get_flow().wipe_route(arg)
@@ -547,6 +556,11 @@ func _draw_problem_row(r: Rect2, route: RouteDef) -> void:
 	if best != "":
 		draw_string(font_m, Vector2(mx + 6 * k, my), best, HORIZONTAL_ALIGNMENT_LEFT, maxf(x + w - mx - 6 * k, 1.0), int(20 * k), CHALK if not best.begins_with("이전") else DIM)
 	_button(b, "시작", "play", route.route_id, 24, true)
+	if route.mode in ["general", "custom"]:
+		var rr := Rect2(Vector2(b.position.x, b.end.y), Vector2(b.size.x, r.end.y - b.end.y))
+		draw_string(font, Vector2(rr.position.x, rr.end.y - 13 * k), "내 기록", HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, int(17 * k), CHALK)
+		_buttons.append({"rect": rr, "action": "records_open", "arg": route.route_id})
+		return
 	if not progress.cleared.get(route.route_id, {}).is_empty() or progress.stats.has(route.route_id):
 		var wr := Rect2(Vector2(b.position.x, b.end.y), Vector2(b.size.x, r.end.y - b.end.y))
 		draw_string(font, Vector2(wr.position.x, wr.end.y - 13 * k), "기록 지우기", HORIZONTAL_ALIGNMENT_CENTER, wr.size.x, int(17 * k), DIM)
@@ -925,6 +939,7 @@ func _draw_make(size: Vector2) -> void:
 		_text(r.position + Vector2(16, 40) * k, nm, 24, Color.WHITE)
 		var c: Dictionary = game.progress.cleared.get(m.route_id, {})
 		var done := int(c.get("content_version", -1)) == int(m.version) and c.has("best_seconds")
+		_button(Rect2(r.position + Vector2(322, 12) * k, Vector2(105, 42) * k), "내 기록", "records_open", m.route_id, 17)
 		_text(r.position + Vector2(16, 72) * k, "예상 %s · 판 %d · %s" % [m.grade, m.version, "직접 완등함" if done else "아직 완등 전"], 18, CREAM if done else DIM)
 		var bw := (cw - 52 * k) / 3.0
 		var by := r.end.y - 62 * k
@@ -1463,3 +1478,34 @@ func _draw_look(size: Vector2) -> void:
 	_button(Rect2(Vector2(x + 150 * k, y + 20 * k), Vector2(200, 60) * k), "저장", "look_save", "", 24, true)
 	_button(Rect2(Vector2(x + 370 * k, y + 20 * k), Vector2(200, 60) * k), "취소", "look_cancel", "", 24)
 	draw_string(font, Vector2(x, y + 130 * k), "옷 바꾸기는 여성 캐릭터만 돼요.", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k), DIM)
+
+
+func _draw_route_records(size: Vector2) -> void:
+	var route: RouteDef = game.index.route(records_route)
+	if route == null:
+		route = MyRoutes.load_route(records_route)
+	if route == null:
+		records_route = ""
+		return
+	_buttons.clear()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.04, 0.06, 0.7))
+	var dimensions := Vector2(780, 450) * k
+	var panel := Rect2((size - dimensions) * 0.5, dimensions)
+	_panel(panel)
+	var at := panel.position + Vector2(36, 52) * k
+	var width := panel.size.x - 72 * k
+	draw_string(font_b, at, _route_name(route) + " · 내 최고 기록", HORIZONTAL_ALIGNMENT_LEFT, width, int(32 * k), CHALK)
+	var level_key: String = game.get_flow().level()
+	var records: Dictionary = game.progress.route_records(route, level_key)
+	var level_name: String = {"beginner": "초보", "intermediate": "중급", "advanced": "고급"}.get(level_key, level_key)
+	draw_string(font, at + Vector2(0, 34) * k, level_name + " · 도움 없이 완등한 기록", HORIZONTAL_ALIGNMENT_LEFT, width, int(21 * k), DIM)
+	var y := at.y + 86 * k
+	for metric: String in ScoreRecorder.RECORD_LABELS:
+		draw_string(font, Vector2(at.x, y), ScoreRecorder.RECORD_LABELS[metric], HORIZONTAL_ALIGNMENT_LEFT, width, int(25 * k), CHALK)
+		var value := ScoreRecorder.record_value(metric, float(records[metric])) if records.has(metric) else "—"
+		draw_string(font_b, Vector2(at.x, y), value, HORIZONTAL_ALIGNMENT_RIGHT, width, int(26 * k), CHALK)
+		y += 43 * k
+	var buttons_y := panel.end.y - 71 * k
+	_button(Rect2(Vector2(panel.end.x - 206 * k, buttons_y), Vector2(170, 48) * k), "닫기", "records_close", "", 22, true)
+	if game.progress.cleared.has(route.route_id) or game.progress.stats.has(route.route_id):
+		_button(Rect2(Vector2(at.x, buttons_y), Vector2(170, 48) * k), "기록 지우기", "wipe_ask", route.route_id, 20)

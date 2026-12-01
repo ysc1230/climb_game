@@ -92,6 +92,8 @@ func _reset_pose(pelvis: Vector2, angle: float, slots: Dictionary) -> void:
 	_body_dragging = false
 	_tilt_active = false
 	dyno = {}
+	lunge = {}
+	lunge_used = false
 	_dyno_relief = 0
 	dyno_used = false
 	body = BodyState.new(pelvis, angle)
@@ -160,7 +162,7 @@ func is_dragging() -> bool:
 ## 선택을 연다. 드래그 중인 손발이 있거나 추락 중이면 false.
 ## 눌러 둔 채(Armed) 손발은 Attached로 돌린다. 패드 터치 정리(router.cancel_all)는 호출 측이 한다.
 func open_select() -> bool:
-	if falling or is_dragging():
+	if falling or is_dragging() or lunge.has("path"):
 		return false
 	for limb in limbs:
 		if limbs[limb].state == "Armed":
@@ -242,6 +244,16 @@ func apply_input(cmds: Array) -> void:
 	if halted != &"":
 		return
 	for c in cmds:
+		if String(c.type).begins_with("lunge_"):
+			_lunge_input(c)
+			continue
+		if not lunge.is_empty():
+			if lunge.has("path"):
+				continue
+			if c.type in ["detach", "arm", "body_start", "dyno_start"]:
+				_cancel_lunge()
+			else:
+				continue
 		if c.type in ["dyno_start", "dyno_move", "dyno_end", "dyno_cancel"]:
 			_dyno_input(c)
 			continue
@@ -524,6 +536,11 @@ func step() -> String:
 	tick_count += 1
 	if falling:
 		return _fall_tick()
+	if lunge.has("path"):
+		_lunge_step()
+		return ""
+	if not lunge.is_empty() and not _lunge_has_support(lunge.hand):
+		_cancel_lunge()
 	if dyno.get("phase", "") == "flight":
 		return _dyno_tick()
 	rules.drain_scale = Tuning.DYNO_RELIEF_SCALE if _dyno_relief > 0 else 1.0
@@ -601,6 +618,11 @@ func step() -> String:
 			return "fall:" + outcome
 		"UNRESOLVED":
 			return "unresolved"
+	if not lunge.is_empty():
+		if _lunge_has_support(lunge.hand):
+			_update_lunge_preview()
+		else:
+			_cancel_lunge()
 	return _goal_tick()
 
 
@@ -702,6 +724,7 @@ func _goal_tick() -> String:
 
 
 func _start_fall(reason: String) -> void:
+	lunge = {}
 	runner.cancel(self, &"fall")
 	_log_event(runner.tick(self))
 	_log_event({"type": "fall", "reason": reason})
@@ -1157,3 +1180,213 @@ func _dyno_attach(limb: StringName, key: String, point: Vector2) -> void:
 	var contact := GripCheck.contact_for_pose(key, route.slots, limb, point, body.pos, body.angle, body.yaw, attached(), _contact_meta(), _endpoints(), forbid.has(&"grip_auto"))
 	_attach(limb, key, point, contact, PoseSolver.is_hand(limb))
 	_log_event({"type": "dyno_catch", "limb": limb, "key": key})
+
+
+# ---------- 한 손 런지 ----------
+
+var lunge := {}
+var lunge_used := false
+
+
+func _lunge_has_support(hand: StringName) -> bool:
+	var contacts := attached()
+	return contacts.has(TechniqueJudge.other_of(hand)) and contacts.has(PoseSolver.LF) and contacts.has(PoseSolver.RF)
+
+
+func can_start_lunge(hand: StringName) -> bool:
+	return (route.mode in ["general", "custom"] and PoseSolver.is_hand(hand) and halted == &""
+		and not falling and not selecting and not is_dragging() and not _body_dragging
+		and dyno.is_empty() and lunge.is_empty() and not lunge_used and _lunge_has_support(hand))
+
+
+func _lunge_input(c: Dictionary) -> void:
+	var hand: StringName = c.limb
+	if c.type == "lunge_start" and can_start_lunge(hand):
+		runner.cancel(self)
+		_tilt_active = false
+		lunge = {"hand": hand, "drag": Vector2.ZERO, "origin": body.pos,
+			"source": limbs[hand].duplicate(), "target": ""}
+		limbs[hand].state = "Free"
+		limbs[hand].contact = null
+		rules.body_goal = body.pos
+		return
+	if lunge.is_empty() or lunge.has("path") or lunge.hand != hand:
+		return
+	match c.type:
+		"lunge_move":
+			lunge.drag = (c.drag as Vector2).limit_length(Tuning.LUNGE_DRAG_MAX)
+			rules.body_goal = lunge.origin + lunge.drag * (Tuning.LUNGE_CROUCH / Tuning.LUNGE_DRAG_MAX)
+			_update_lunge_preview()
+		"lunge_end":
+			var plan: Dictionary = lunge.get("plan", {})
+			if plan.is_empty() or not _lunge_has_support(hand):
+				_cancel_lunge()
+				return
+			var pivot := TechniqueJudge.other_of(hand)
+			var cost := _lunge_cost()
+			rules.stamina[pivot] = maxf(0.0, float(rules.stamina[pivot]) - cost)
+			lunge_used = true
+			lunge.merge(plan, true)
+			lunge["frame"] = 0
+			rules.body_goal = Vector2(NAN, NAN)
+			_log_event({"type": "lunge", "limb": hand, "key": lunge.target, "cost": cost})
+		"lunge_cancel":
+			_cancel_lunge()
+
+
+func _cancel_lunge() -> void:
+	var hand: StringName = lunge.hand
+	var source: Dictionary = lunge.source
+	lunge = {}
+	rules.body_goal = Vector2(NAN, NAN)
+	if source.state not in ["Attached", "Armed"]:
+		return
+	var candidate := GripCheck.candidate({source.key: route.slots[source.key]}, hand, source.grab,
+		body.pos, body.angle, attached(), occupied(), "", body.yaw, _forbidden_target.bind(hand))
+	if not candidate.is_empty():
+		source.grab = candidate.point
+		source.pos = candidate.point
+		source.contact = GripCheck.contact_for_pose(source.key, route.slots, hand, candidate.point,
+			body.pos, body.angle, body.yaw, attached(), _contact_meta(), _endpoints(), forbid.has(&"grip_auto"))
+		source.state = "Attached"
+		limbs[hand] = source
+
+
+func _lunge_power() -> float:
+	return inverse_lerp(Tuning.LUNGE_DRAG_MIN, Tuning.LUNGE_DRAG_MAX, (lunge.drag as Vector2).length())
+
+
+func _lunge_cost() -> float:
+	return lerpf(Tuning.LUNGE_COST.x, Tuning.LUNGE_COST.y, _lunge_power())
+
+
+func lunge_preview() -> Dictionary:
+	if lunge.is_empty():
+		return {}
+	var ready := (lunge.drag as Vector2).length() >= Tuning.LUNGE_DRAG_MIN
+	return {"hand": lunge.hand, "target": lunge.target, "ready": ready, "cost": _lunge_cost() if ready else 0.0}
+
+
+func _update_lunge_preview() -> void:
+	var plan := {}
+	if (lunge.drag as Vector2).length() >= Tuning.LUNGE_DRAG_MIN:
+		plan = _plan_lunge()
+	lunge["plan"] = plan
+	lunge.target = plan.get("target", "")
+
+
+func _plan_lunge() -> Dictionary:
+	Terrain.current = route.terrain
+	var hand: StringName = lunge.hand
+	var pivot := TechniqueJudge.other_of(hand)
+	var contacts := attached()
+	var source: Dictionary = lunge.source
+	var source_hold := str(source.key).get_base_dir() if source.state in ["Attached", "Armed"] else ""
+	var pivot_hold := str(limbs[pivot].key).get_base_dir()
+	var direction := -(lunge.drag as Vector2).normalized()
+	var quality: float = limbs[pivot].contact.quality if limbs[pivot].contact != null else 1.0
+	var travel := lerpf(Tuning.LUNGE_TRAVEL.x, Tuning.LUNGE_TRAVEL.y, _lunge_power()) * lerpf(0.70, 1.0, quality)
+	var shoulder := PoseSolver.joint_position(body.pos, body.angle, hand, body.yaw)
+	var aim := shoulder + direction * (0.44 + travel)
+	var candidates := {}
+	var taken := occupied()
+	for key: String in route.slots:
+		var slot: Dictionary = route.slots[key]
+		if not slot.allowed.has(hand) or _dyno_banned.has(key.get_base_dir()):
+			continue
+		if key.get_base_dir() in [pivot_hold, source_hold] or taken.has(key):
+			continue
+		var offset: Vector2 = slot.pos - shoulder
+		if offset.length() > 1.15 or offset.normalized().dot(direction) < 0.55:
+			continue
+		candidates[key] = slot
+	if candidates.is_empty():
+		return {}
+	var path := []
+	var best := {}
+	var best_score := INF
+	var pelvis := body.pos
+	var angle := body.angle
+	var yaw := body.yaw
+	var end: Vector2 = limbs[hand].pos
+	var desired_angle := clampf(angle - direction.x * 16.0, -Tuning.BODY_ANGLE_LIMIT_DEG, Tuning.BODY_ANGLE_LIMIT_DEG)
+	for i in range(1, Tuning.LUNGE_TICKS + 1):
+		var t := float(i) / Tuning.LUNGE_TICKS
+		var lift := sin(t * PI * 0.5)
+		var next := body.pos + direction * travel * lift
+		var turn := lerpf(body.angle, desired_angle, lift)
+		if not PoseSolver.is_valid(next, turn, {pivot: contacts[pivot]}, yaw):
+			break
+		for foot in [PoseSolver.LF, PoseSolver.RF]:
+			if contacts.has(foot) and not PoseSolver.is_valid(next, turn, {pivot: contacts[pivot], foot: contacts[foot]}, yaw):
+				contacts.erase(foot)
+		if not PoseSolver.is_valid(next, turn, contacts, yaw):
+			break
+		var requested: Vector2 = (limbs[hand].pos as Vector2).lerp(aim, lift)
+		end = PoseSolver.clamp_endpoint(next, turn, hand, end, requested, yaw)
+		pelvis = next
+		angle = turn
+		path.append({"pos": pelvis, "angle": angle, "end": end, "contacts": contacts.duplicate()})
+		if t < 0.55:
+			continue
+		for key: String in candidates:
+			if end.distance_squared_to(candidates[key].pos) > 0.06:
+				continue
+			var catch_point := GripCheck.candidate({key: candidates[key]}, hand, end, pelvis, angle,
+				contacts, taken, "", yaw, _forbidden_target.bind(hand))
+			if catch_point.is_empty():
+				continue
+			var point: Vector2 = catch_point.point
+			var score := point.distance_to(aim) + end.distance_to(point) * 0.5
+			if key == lunge.target:
+				score -= Tuning.CANDIDATE_HYSTERESIS
+			if score >= best_score:
+				continue
+			var meta := _contact_meta()
+			for limb in meta.keys():
+				if not contacts.has(limb):
+					meta.erase(limb)
+			var endpoints := _endpoints()
+			endpoints[hand] = end
+			var contact := GripCheck.contact_for_pose(key, route.slots, hand, point, pelvis, angle, yaw,
+				contacts, meta, endpoints, forbid.has(&"grip_auto"))
+			meta[hand] = contact
+			var with_hand := contacts.duplicate()
+			with_hand[hand] = point
+			var feet := PoseSolver.supporting_feet(pelvis, angle, with_hand, [], yaw)
+			var pose := ClimbRules.evaluate_pose(pelvis, angle, yaw, with_hand, endpoints, meta, feet, feet)
+			if pose.status != SupportSolver.Status.FEASIBLE or ClimbRules.barn_exceeded(pose):
+				continue
+			best_score = score
+			best = {"target": key, "point": point, "contact": contact, "frames": i}
+	if not best.is_empty():
+		best["path"] = path.slice(0, int(best.frames))
+	return best
+
+
+func _lunge_step() -> void:
+	var hand: StringName = lunge.hand
+	var pivot := TechniqueJudge.other_of(hand)
+	if not attached().has(pivot) or float(rules.stamina[pivot]) <= 0.0:
+		limbs[pivot].state = "Free"
+		limbs[pivot].contact = null
+		lunge = {}
+		return
+	var frame: Dictionary = lunge.path[lunge.frame]
+	var velocity: Vector2 = (frame.pos - body.pos) / Tuning.DT
+	body.pos = frame.pos
+	body.angle = frame.angle
+	body.vel = velocity
+	for foot in [PoseSolver.LF, PoseSolver.RF]:
+		if not frame.contacts.has(foot):
+			limbs[foot].state = "Free"
+			limbs[foot].contact = null
+	limbs[hand].pos = frame.end
+	_move_endpoints()
+	limbs[hand].pos = frame.end
+	lunge.frame += 1
+	if int(lunge.frame) >= lunge.path.size():
+		_attach(hand, lunge.target, lunge.point, lunge.contact, true)
+		_log_event({"type": "lunge_catch", "limb": hand, "key": lunge.target})
+		body.vel = body.vel.limit_length(0.35)
+		lunge = {}

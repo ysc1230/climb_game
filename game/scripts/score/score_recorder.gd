@@ -25,8 +25,23 @@ var _seen_seq := -1
 var _last := {}
 
 
+func begin(s: ClimbSession) -> void:
+	start_y = s.body.pos.y
+	_seen_seq = s.event_seq
+	_prev_stamina = s.rules.stamina.duplicate()
+
+
+func observe_stamina(s: ClimbSession) -> void:
+	for hand in [PoseSolver.LH, PoseSolver.RH]:
+		var cur := float(s.rules.stamina[hand])
+		if _prev_stamina.has(hand):
+			spent += maxf(float(_prev_stamina[hand]) - cur, 0.0)
+		_prev_stamina[hand] = cur
+
+
 func tick(s: ClimbSession, result: String) -> void:
 	if result == "clear":
+		observe_stamina(s)
 		finish = _last.duplicate() if not _last.is_empty() else _pose(s)
 		_scan(s)
 		return
@@ -52,11 +67,7 @@ func tick(s: ClimbSession, result: String) -> void:
 			barn_doors += 1
 	_prev_phase = ph
 	_prev_barn = barn
-	for hand in [PoseSolver.LH, PoseSolver.RH]:
-		var cur := float(s.rules.stamina[hand])
-		if _prev_stamina.has(hand):
-			spent += maxf(float(_prev_stamina[hand]) - cur, 0.0)
-		_prev_stamina[hand] = cur
+	observe_stamina(s)
 	_scan(s)
 	_last = _pose(s)
 
@@ -124,3 +135,38 @@ func to_dict() -> Dictionary:
 	return {"ticks": ticks, "stable_ticks": stable_ticks, "strained_ticks": strained_ticks, "danger_entries": danger_entries,
 		"danger_ticks": danger_ticks, "barn_doors": barn_doors, "barn_ticks": barn_ticks,
 		"spent": spent, "start_y": start_y, "events": events, "finish": finish, "helped": helped}
+
+
+const RECORD_LABELS := {"seconds": "최단 시간", "holds": "최소 홀드", "spent": "손 힘 절약",
+	"moves": "최소 손동작", "danger": "위험 시간"}
+
+
+func route_records(route: RouteDef, seconds: float) -> Dictionary:
+	var starts := {}
+	for hand in [PoseSolver.LH, PoseSolver.RH]:
+		if route.start_slots.has(hand):
+			starts[str(route.start_slots[hand]).get_base_dir()] = true
+	var holds := {}
+	var moves := 0
+	for e in events:
+		if e.type != "grab" or not PoseSolver.is_hand(StringName(e.get("limb", ""))):
+			continue
+		moves += 1
+		var hold := str(e.key).get_base_dir()
+		if not starts.has(hold):
+			holds[hold] = true
+	return {"seconds": snappedf(seconds, 0.01), "holds": holds.size(), "spent": snappedf(spent, 0.1),
+		"moves": moves, "danger": snappedf(danger_ticks * Tuning.DT, 0.01)}
+
+
+static func record_value(key: String, value: float) -> String:
+	match key:
+		"seconds", "danger":
+			return "%.2f초" % value
+		"holds":
+			return "%d개" % int(value)
+		"moves":
+			return "%d회" % int(value)
+		"spent":
+			return "%.1f" % value
+	return ""

@@ -239,7 +239,7 @@ func record_clear(route: RouteDef, seconds: float, falls: int, extra := {}) -> D
 	var c := {}
 	if not old.is_empty() and int(old.get("content_version", route.content_version)) != route.content_version:
 		var prev := {}
-		for k in ["best_score", "best_seconds", "flash"]:
+		for k in ["best_score", "best_seconds", "flash", "route_records"]:
 			if old.has(k):
 				prev[k] = old[k]
 		c = {"prev": prev}  # 문제가 바뀜: 이전 판 기록으로 옮기고 새로 잰다(고스트는 홀드가 달라 지움)
@@ -250,6 +250,19 @@ func record_clear(route: RouteDef, seconds: float, falls: int, extra := {}) -> D
 	c["time"] = bool(c.get("time", false)) or (route.time_medal_seconds > 0.0 and seconds <= route.time_medal_seconds)
 	var res := {"flash": false, "new_best_score": false, "new_best_time": false}
 	if not bool(extra.get("helped", false)):
+		var metrics: Dictionary = extra.get("route_records", {})
+		if not metrics.is_empty():
+			var records: Dictionary = c.get("route_records", {})
+			var key := _record_key(str(extra.get("level", "intermediate")))
+			var best: Dictionary = records.get(key, {})
+			var changed := {}
+			for metric in metrics:
+				if not best.has(metric) or float(metrics[metric]) < float(best[metric]):
+					changed[metric] = {"value": metrics[metric], "previous": best.get(metric)}
+					best[metric] = metrics[metric]
+			records[key] = best
+			c["route_records"] = records
+			res["record_changes"] = changed
 		if not c.has("best_seconds") or seconds < float(c.best_seconds):
 			c["best_seconds"] = seconds
 			res.new_best_time = true
@@ -307,3 +320,14 @@ func record_tutorial(route_id: String) -> void:
 
 func skip_basic() -> void:
 	basic_skipped = true
+
+
+static func _record_key(level_key: String) -> String:
+	return "%d/%s" % [Tuning.TUNING_VERSION, level_key]
+
+
+func route_records(route: RouteDef, level_key: String) -> Dictionary:
+	var c: Dictionary = cleared.get(route.route_id, {})
+	if int(c.get("content_version", -1)) != route.content_version:
+		return {}
+	return c.get("route_records", {}).get(_record_key(level_key), {})

@@ -168,11 +168,25 @@ func _draw_result_summary(ci: CanvasItem, panel: Rect2, k: float) -> void:
 	var x := panel.position.x + 36 * k
 	var y := panel.position.y
 	var record := "시간  %s" % format_seconds(result.seconds)
-	if result.has("score"):
+	var metrics: Dictionary = result.get("route_records", {})
+	if not metrics.is_empty():
+		record = "시간 %s    홀드 %s    손 힘 %s" % [
+			ScoreRecorder.record_value("seconds", metrics.seconds),
+			ScoreRecorder.record_value("holds", metrics.holds),
+			ScoreRecorder.record_value("spent", metrics.spent)]
+	elif result.has("score"):
 		record += "     점수  %s / 100" % ScoreCalc.format(float(result.score))
 	ci.draw_string(font_b, Vector2(x, y + 126 * k), record, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 72 * k, int(31 * k), CHALK)
-	if result.get("new_best_time", false) or result.get("new_best_score", false):
-		ci.draw_string(font_b, Vector2(x, y + 67 * k), "새 최고 기록", HORIZONTAL_ALIGNMENT_RIGHT, panel.size.x - 72 * k, int(24 * k), Color("8fe388"))
+	var changes: Dictionary = result.get("record_changes", {})
+	if not changes.is_empty() or result.get("new_best_time", false) or result.get("new_best_score", false):
+		var tag := "새 최고 기록"
+		if not changes.is_empty():
+			var metric: String = changes.keys()[0]
+			var change: Dictionary = changes[metric]
+			tag = "새 기록 · " + str(ScoreRecorder.RECORD_LABELS[metric])
+			if change.previous != null:
+				tag += " −" + ScoreRecorder.record_value(metric, float(change.previous) - float(change.value))
+		ci.draw_string(font_b, Vector2(x, y + 67 * k), tag, HORIZONTAL_ALIGNMENT_RIGHT, panel.size.x - 72 * k, int(24 * k), Color("8fe388"))
 	var goal := next_goal(result)
 	if not goal.is_empty():
 		var card := Rect2(Vector2(x, y + 155 * k), Vector2(panel.size.x - 72 * k, 73 * k))
@@ -195,7 +209,12 @@ func _draw_result_details(ci: CanvasItem, panel: Rect2, k: float) -> void:
 		ci.draw_string(font_b, Vector2(rx, ty), "새 최고 시간", HORIZONTAL_ALIGNMENT_RIGHT, rw, int(24 * k), Color("8fe388"))
 	elif float(result.get("best_seconds", -1.0)) > 0.0:
 		ci.draw_string(font, Vector2(rx, ty + 36 * k), "내 최고 %s" % format_seconds(float(result.best_seconds)), HORIZONTAL_ALIGNMENT_LEFT, -1, int(23 * k), Color(1, 1, 1, 0.72))
-	ty += 74 * k
+	var metrics: Dictionary = result.get("route_records", {})
+	if not metrics.is_empty():
+		ci.draw_string(font, Vector2(rx, ty + 65 * k), "손동작 %s · 위험 %s" % [
+			ScoreRecorder.record_value("moves", metrics.moves), ScoreRecorder.record_value("danger", metrics.danger)],
+			HORIZONTAL_ALIGNMENT_LEFT, rw, int(22 * k), CHALK)
+	ty += (96 if not metrics.is_empty() else 74) * k
 	var limit: float = result.get("time_limit", 0.0)
 	var chips := [["완등", true], ["플래시", bool(result.get("flash", false))], ["무추락", bool(result.no_fall)]]
 	if limit > 0.0:

@@ -20,6 +20,7 @@ const BODY := &"BODY"
 ## 명령: dyno_start / dyno_move(delta 월드) / dyno_end.
 const DYNO := &"DYNO"
 var _last_body_up := -INF
+var _last_hand_up := {}
 ## 두 손가락 시점(오버행 실험, 2026-11-22 사용자: 오르면서 시점 돌리기): camera_enabled면 가운데에 둘째 손가락이 올 때
 ## 몸 옮기기를 끝내고 두 손가락 모두 시점 터치가 된다. 명령: cam_start / cam_orbit(delta 화면 px, 두 손가락 중점 이동) /
 ## cam_zoom(ratio = 이전 거리 / 지금 거리, 벌리면 1보다 작음 = 가까이). 한 손가락만 남아도 뗄 때까지 시점 터치.
@@ -55,7 +56,7 @@ func _pad_at(pos: Vector2) -> StringName:
 
 
 ## attached_now: 누를 때 팔다리가 슬롯에 붙어 있는지. 붙어 있으면 arm, 아니면 바로 Dragging.
-func touch_down(index: int, pos: Vector2, attached_now: bool, time_s: float = -1.0) -> Array:
+func touch_down(index: int, pos: Vector2, attached_now: bool, time_s: float = -1.0, lunge_allowed := false) -> Array:
 	if _bindings.has(index):
 		return []
 	var limb := _pad_at(pos)
@@ -82,8 +83,16 @@ func touch_down(index: int, pos: Vector2, attached_now: bool, time_s: float = -1
 		return [{"type": "body_start", "limb": BODY}]
 	if limb == &"" or _limb_bound(limb):
 		return []
+	var hand_tap := lunge_allowed and PoseSolver.is_hand(limb) and _bindings.is_empty()
+	var double := hand_tap and _now(time_s) - float(_last_hand_up.get(limb, -INF)) <= Tuning.LUNGE_DOUBLE_TAP
+	_last_hand_up.clear()
 	_gesture_seq += 1
 	_bindings[index] = {"limb": limb, "origin": pos, "last": pos, "dragging": not attached_now, "moves": [], "pad_px": pads[limb].radius * 2.0, "gesture": _gesture_seq}
+	if hand_tap:
+		_bindings[index]["hand_tap"] = true
+		_bindings[index]["lunge"] = double
+		_bindings[index].dragging = false
+		return []
 	return [{"type": "arm" if attached_now else "detach", "limb": limb}]
 
 
@@ -119,11 +128,15 @@ func touch_drag(index: int, pos: Vector2, time_s: float = -1.0) -> Array:
 			b.last = pos
 			return []
 		b.dragging = true
-		out.append({"type": "detach", "limb": b.limb})
+		out.append({"type": "lunge_start" if b.get("lunge", false) else "detach", "limb": b.limb})
 		screen_delta = from_origin - from_origin.normalized() * deadzone_px
 	else:
 		screen_delta = pos - b.last
 	b.last = pos
+	if b.get("lunge", false):
+		var drag := Vector2(pos.x - b.origin.x, b.origin.y - pos.y) / float(b.pad_px)
+		out.append({"type": "lunge_move", "limb": b.limb, "drag": drag})
+		return out
 	var world_delta := to_world(screen_delta, b.pad_px)
 	var now := _now(time_s)
 	b.moves.append({"t": now, "len": world_delta.length()})
@@ -148,6 +161,12 @@ func touch_up(index: int, time_s: float = -1.0) -> Array:
 		if (b.last - b.origin).length() <= b.pad_px * Tuning.DYNO_CANCEL_ZONE:
 			return [{"type": "dyno_cancel", "limb": DYNO}]
 		return [{"type": "dyno_end", "limb": DYNO}]
+	if b.get("hand_tap", false):
+		if not b.dragging:
+			_last_hand_up[b.limb] = _now(time_s)
+			return []
+		if b.get("lunge", false):
+			return [{"type": "lunge_end", "limb": b.limb}]
 	if not b.dragging:
 		return [{"type": "disarm", "limb": b.limb}]
 	var now := _now(time_s)
@@ -187,8 +206,12 @@ func cancel_all() -> Array:
 	for b in _bindings.values():
 		if b.limb == CAM:
 			continue
+		if b.get("lunge", false):
+			out.append({"type": "lunge_cancel", "limb": b.limb})
+			continue
 		out.append({"type": "body_end" if b.limb == BODY else ("dyno_cancel" if b.limb == DYNO else "cancel"), "limb": b.limb})
 	_bindings.clear()
+	_last_hand_up.clear()
 	generation += 1
 	return out
 
@@ -203,3 +226,10 @@ func _body_pad_px() -> float:
 	for limb in pads:
 		return pads[limb].radius * 2.0
 	return 200.0
+
+
+func lunge_touch() -> Dictionary:
+	for b in _bindings.values():
+		if b.get("lunge", false) and b.dragging:
+			return {"origin": b.origin, "radius": b.pad_px * Tuning.LUNGE_DRAG_MIN}
+	return {}
