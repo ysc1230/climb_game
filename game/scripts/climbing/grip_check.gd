@@ -69,6 +69,14 @@ static func match_blocked(slot: Dictionary, limb: StringName, entries: Array) ->
 
 
 ## 구간 겹침(맞닿음은 겹침이 아님).
+## 손 영역에서 잡은 자리의 품질. t = 가운데에서 반폭까지 0~1. 보통 홀드는 가운데가 가장 좋고 끝은 0.
+## 볼륨 모서리는 어디든 같다(2026-12-02 사용자 "잡을 수 있으면 어디든"): 힘 방향·무게중심은 판정이 따로 본다.
+static func area_quality(slot: Dictionary, t: float) -> float:
+	if str(slot.get("hold_type", "")) == "volume":
+		return 1.0
+	return 1.0 - t * t
+
+
 static func overlaps(a: Vector2, b: Vector2) -> bool:
 	return a.x < b.y - 0.0001 and b.x < a.y - 0.0001
 
@@ -124,13 +132,13 @@ static func contact_point(slot: Dictionary, limb: StringName, endpoint: Vector2,
 			continue
 		var t := absf(s) / hw
 		best_d = d
-		best = {"point": p, "quality": 1.0 - t * t}
+		best = {"point": p, "quality": area_quality(slot, t)}
 	if best.is_empty() and area.get("matchable", false) and not taken.is_empty():
 		# 좁은 합손 홀드(크림프·포켓 큰 것 등, 2026-11-26 사용자 합손 크기): 빈 구간이 없으면 두 손을 겹쳐 잡는다
 		var sf := clampf(s0, -hw, hw)
 		var pf: Vector2 = slot.pos + area.dir * sf
 		if endpoint.distance_to(pf) <= max_dist:
-			best = {"point": pf, "quality": 1.0 - pow(absf(sf) / hw, 2)}
+			best = {"point": pf, "quality": area_quality(slot, absf(sf) / hw)}
 	return best
 
 
@@ -150,7 +158,7 @@ static func reachable_contact(slot: Dictionary, limb: StringName, endpoint: Vect
 			var s := lerpf(-hw, hw, float(i) / REACH_SAMPLES)
 			if _hand_free(s, limb, entries):
 				var t := absf(s) / hw
-				tries.append({"point": slot.pos + slot.hand_area.dir * s, "quality": 1.0 - t * t})
+				tries.append({"point": slot.pos + slot.hand_area.dir * s, "quality": area_quality(slot, t)})
 	else:
 		var occupied_by_other := entries.any(func(e): return e.limb != limb)
 		if not occupied_by_other:

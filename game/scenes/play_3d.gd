@@ -507,6 +507,24 @@ func _add_route_volume(v: Dictionary) -> void:
 	var node := _mesh(volume_mesh(fold, v), m, true)
 	wall_root.add_child(node)
 	volume_nodes[v.id] = node
+	# 모서리마다 잡을 자리 표시(초크 자국, 크기별 Volumes.GRIP_SPOTS개): 모서리 어디든 잡는다는 표시. 볼륨과 함께 옮겨진다(같은 노드 아래)
+	var chalk := _toon(Color("f3efe6"), Color("c9c2b6"))
+	chalk.next_pass = null
+	var dot := SphereMesh.new()
+	dot.radius = 0.018
+	dot.height = 0.012
+	var n: int = Volumes.GRIP_SPOTS.get(v.size, 5)
+	var h := Volumes.side(v) * 0.5
+	for e in Volumes.edges(v):
+		var out: Vector2 = HoldTypes.rotate(Vector2(0, 1), float(e.rot))
+		var along := Vector2(-out.y, out.x)
+		for i in n:
+			var p: Vector2 = (e.pos as Vector2) + along * (-h + (2.0 * i + 1.0) * h / n) - out * 0.012
+			var mi := MeshInstance3D.new()
+			mi.mesh = dot
+			mi.material_override = chalk
+			mi.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0), fold.point(Vector3(p.x, p.y, Volumes.depth_at(v, p) + 0.004)))
+			node.add_child(mi)
 
 
 ## 볼륨 메시(월드 좌표): 바닥 네 모서리와 겉면 네 모서리(깊이 Volumes.depth_at)를 접힌 벽에 놓고 겉면·옆면을 잇는다.

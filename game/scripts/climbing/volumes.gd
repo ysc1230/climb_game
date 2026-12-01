@@ -10,6 +10,8 @@ const SHAPES := ["box", "wedge"]
 const SIDE := {"S": 0.3, "M": 0.5, "L": 0.8}
 const DEPTH := {"S": 0.18, "M": 0.3, "L": 0.4}
 const MAX := 20
+## 모서리마다 화면에 찍는 잡을 자리 표시 수(2026-12-02 사용자 "크기에 따라 잡을 수 있는곳을 한 면당 3개든 6개든"). 판정은 모서리 어디든 같다.
+const GRIP_SPOTS := {"S": 3, "M": 5, "L": 7}
 
 
 static func make(id: String, shape: String, x: float, y: float, size := "M", rot := 0) -> Dictionary:

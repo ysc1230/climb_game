@@ -1,11 +1,13 @@
 class_name ScoreCalc
 extends RefCounted
 ## 100점 점수(docs/superpowers/specs/2026-11-19-3-score-design.md §3.1). 노드 없음. 완등한 시도의 기록(ScoreRecorder.to_dict)만 매긴다.
-## 힘 아끼기 30 · 안정 25 · 정확한 손발 20 · 기술 15 · 마무리 10. 관문이 없으면 기술을 빼고 ×100/85.
+## 힘 아끼기 30 · 안정 25 · 정확한 손발 10 · 홀드 수 10 · 기술 15 · 마무리 10. 관문이 없으면 기술을 빼고 ×100/85.
+## 홀드 수(2026-12-02 사용자): 10 × (봇이 검증하며 짚은 수 ÷ 내가 짚은 수). 봇보다 적게 짚으면 10을 넘고, 총점도 100을 넘을 수 있다.
 
 const ENERGY := 30.0
 const STABLE := 25.0
-const PRECISE := 20.0
+const PRECISE := 10.0
+const HOLDS := 10.0
 const TECHNIQUE := 15.0
 ## 2026-11-20 사용자: "모든 기술을 좀 더 디테일하게, 소수점 두 자리까지". 수가 아니라 시간·거리·품질로 잰다.
 const DANGER_PENALTY := 2.0          # 위험에 들어갈 때마다
@@ -14,8 +16,7 @@ const BARN_PENALTY := 1.5
 const BARN_PER_SEC := 4.0
 const STRAINED_WEIGHT := 0.5         # 버티기 힘든(STRAINED) 틱은 안정 틱의 절반
 const MISS_PENALTY := 2.0
-const EXTRA_GRAB_PENALTY := 1.0
-const QUALITY_PART := 6.0            # 정확한 손발 20 중 잡은 자리 품질 몫(기준 품질 대비 비율)
+const QUALITY_PART := 4.0            # 정확한 손발 10 중 잡은 자리 품질 몫(기준 품질 대비 비율)
 const GATE_BASE := 0.6               # 패드 기술 관문: 0.6 + 0.4 × tq
 ## 패드 기술은 잡기 사건의 tech(ScoreRecorder.grab_techniques, 잡은 순간 자세)로 본다. 판정의 move 라벨은 쓰지 않는다
 ## (봇으로 확인: 매치 라벨이 잡은 뒤 1초 늦게 붙고, 하이스텝 라벨은 정답대로 올라도 안 붙음).
@@ -49,7 +50,9 @@ static func score(rec: Dictionary, route: RouteDef) -> Dictionary:
 	var stable := maxf(STABLE * clampf((f - 0.5) / 0.4, 0.0, 1.0) - danger - barn, 0.0)
 	var grab_ev := ev.filter(func(e): return e.type == "grab")
 	var misses := ev.filter(func(e): return e.type == "miss").size()
-	var extra := maxi(grab_ev.size() - int(route.score_ref.get("grabs", grab_ev.size())), 0) if route.score_ref.has("grabs") else 0
+	var holds := HOLDS
+	if route.score_ref.has("grabs") and not grab_ev.is_empty():
+		holds = HOLDS * float(route.score_ref.grabs) / grab_ev.size()
 	var q_part := QUALITY_PART
 	var ref_q := float(route.score_ref.get("quality", 0.0))
 	var qs := grab_ev.filter(func(e): return e.has("quality")).map(func(e): return float(e.quality))
@@ -58,20 +61,20 @@ static func score(rec: Dictionary, route: RouteDef) -> Dictionary:
 		for q in qs:
 			mean += q
 		q_part = QUALITY_PART * clampf(mean / qs.size() / ref_q, 0.0, 1.0)
-	var precise := maxf(PRECISE - QUALITY_PART - MISS_PENALTY * misses - EXTRA_GRAB_PENALTY * extra, 0.0) + q_part
+	var precise := maxf(PRECISE - QUALITY_PART - MISS_PENALTY * misses, 0.0) + q_part
 	var fin: Dictionary = rec.get("finish", {})
 	var feet := int(fin.get("feet", 2 if bool(fin.get("feet_on", false)) else 0))
 	var ph := str(fin.get("phase", "STABLE" if bool(fin.get("stable", false)) else "")).to_upper()
 	var finish := 4.0 + 2.0 * clampi(feet, 0, 2) + (2.0 if ph == "STABLE" else (1.0 if ph == "STRAINED" else 0.0))
-	var parts := {"energy": snappedf(energy, 0.01), "stable": snappedf(stable, 0.01), "precise": snappedf(precise, 0.01), "finish": snappedf(finish, 0.01), "technique": -1}
+	var parts := {"energy": snappedf(energy, 0.01), "stable": snappedf(stable, 0.01), "precise": snappedf(precise, 0.01), "holds": snappedf(holds, 0.01), "finish": snappedf(finish, 0.01), "technique": -1}
 	var total := 0.0
 	if route.score_gates.is_empty():
-		total = (energy + stable + precise + finish) * 100.0 / 85.0
+		total = (energy + stable + precise + holds + finish) * 100.0 / 85.0
 	else:
 		var tech := TECHNIQUE * gate_credit(ev, route.score_gates) / float(route.score_gates.size())
 		parts.technique = snappedf(tech, 0.01)
-		total = energy + stable + precise + finish + tech
-	return {"total": snappedf(clampf(total, 0.0, 100.0), 0.01), "parts": parts, "helped": bool(rec.get("helped", false))}
+		total = energy + stable + precise + holds + finish + tech
+	return {"total": snappedf(maxf(total, 0.0), 0.01), "parts": parts, "helped": bool(rec.get("helped", false))}
 
 
 ## 관문마다 얻은 몫(0~1)의 합. 버튼 기술·발 바꾸기는 1, 패드 기술은 GATE_BASE + 0.4 × tq(그 슬롯에서 가장 잘한 잡기).

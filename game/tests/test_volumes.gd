@@ -269,3 +269,19 @@ func test_bot_with_volumes() -> void:
 	runner.check(d.problems().is_empty(), "막는 것 없음 %s" % [d.problems()])
 	var ex := PathExplorer.explore(d.build(), {}, false, 25000)
 	runner.check(ex.ok, "봇이 25초 안에 탑까지 %s" % [ex.log.slice(-1)])
+
+
+## 볼륨 모서리는 어디를 잡아도 같다(2026-12-02 사용자 "볼륨은 각 모서리가 4곳이 아니라 무게중심과 힘의 방향을 고려하여 잡을 수 있으면 어디든"):
+## 잡은 자리 품질이 모서리 끝으로 갈수록 떨어지지 않는다(보통 홀드는 가운데가 가장 좋음). 힘 방향(모서리 바깥)·무게중심은 판정이 그대로 본다.
+func test_volume_edge_uniform_quality() -> void:
+	var d := _draft()
+	var vid := d.place_volume("box", 0.0, 2.2, "L")
+	var r := d.build()
+	var s: Dictionary = r.slots["U_V/%s/edge_t" % vid]
+	var mid := GripCheck.contact_point(s, &"LH", Vector2(0.0, 2.62), [], 0.3)
+	var end := GripCheck.contact_point(s, &"LH", Vector2(0.36, 2.62), [], 0.3)
+	runner.check(not mid.is_empty() and not end.is_empty() and is_equal_approx(float(end.quality), float(mid.quality)) and is_equal_approx(float(mid.quality), 1.0),
+		"모서리 끝(%.2f)도 가운데(%.2f)와 같은 품질" % [end.get("quality", -1.0), mid.get("quality", -1.0)])
+	var jug: Dictionary = r.slots[r.start_slots[&"LH"]]
+	var off := GripCheck.contact_point(jug, &"LH", (jug.pos as Vector2) + Vector2(float(jug.hand_area.half_width) * 0.9, 0.0), [], 0.3)
+	runner.check(float(off.quality) < 0.5, "보통 홀드는 끝이 나쁨(%.2f)" % off.quality)

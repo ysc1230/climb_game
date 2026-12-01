@@ -159,7 +159,7 @@ func _draw_result(ci: CanvasItem, size: Vector2, k: float) -> void:
 	_button_row(ci, Rect2(Vector2(x + pw * 0.15, panel.end.y - 90 * k), Vector2(pw * 0.7, 68 * k)), acts, k)
 
 
-const SCORE_ROWS := [["energy", "힘 아끼기", 30], ["stable", "안정", 25], ["precise", "정확한 손발", 20], ["technique", "기술", 15], ["finish", "마무리", 10]]
+const SCORE_ROWS := [["energy", "힘 아끼기", 30], ["stable", "안정", 25], ["precise", "정확한 손발", 10], ["holds", "홀드 수", 10], ["technique", "기술", 15], ["finish", "마무리", 10]]
 
 
 ## 총점(크게) / 100 + 도움·새 최고 + 다섯 항목 막대.

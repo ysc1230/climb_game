@@ -28,7 +28,7 @@ func _near(a, b) -> bool:
 func test_clean_run_full_marks_except_gates() -> void:
 	var r := _route()
 	var s := ScoreCalc.score(_rec(r), r)
-	runner.check(_near(s.parts.energy, 30) and _near(s.parts.stable, 25) and _near(s.parts.precise, 20) and _near(s.parts.finish, 10), "기준대로면 만점 %s" % [s])
+	runner.check(_near(s.parts.energy, 30) and _near(s.parts.stable, 25) and _near(s.parts.precise, 10) and _near(s.parts.holds, 10) and _near(s.parts.finish, 10), "기준대로면 만점 %s" % [s])
 	runner.check(_near(s.parts.technique, 0) and _near(s.total, 85), "관문을 못 맞추면 기술 0 %s" % [s])
 
 
@@ -39,7 +39,7 @@ func test_two_decimals() -> void:
 	rec.spent = 10.0 * 2.0 * 1.234  # 30 × (2.5 − 1.234) / 1.5 = 25.32
 	var s := ScoreCalc.score(rec, r)
 	runner.check(_near(s.parts.energy, 25.32), "힘 아끼기 25.32 %s" % [s.parts])
-	runner.check(is_equal_approx(s.total, snappedf(s.total, 0.01)) and _near(s.total, (25.32 + 25 + 20 + 10) * 100.0 / 85.0), "총점 0.01 단위 %s" % s.total)
+	runner.check(is_equal_approx(s.total, snappedf(s.total, 0.01)) and _near(s.total, (25.32 + 25 + 10 + 10 + 10) * 100.0 / 85.0), "총점 0.01 단위 %s" % s.total)
 	runner.check(ScoreCalc.format(94.5) == "94.50" and ScoreCalc.format(100) == "100.00", "표시는 둘째 자리까지")
 
 
@@ -79,19 +79,31 @@ func test_precise_misses_and_extra_grabs() -> void:
 	rec.events.append({"type": "miss", "tick": 500})
 	rec.events.append({"type": "grab", "tick": 510, "key": "y"})
 	rec.events.append({"type": "grab", "tick": 520, "key": "z"})
-	runner.check(_near(ScoreCalc.score(rec, r).parts.precise, 20 - 2 - 2), "헛놓기 −2, 잡기 둘 초과 −2 %s" % [ScoreCalc.score(rec, r).parts])
+	var p: Dictionary = ScoreCalc.score(rec, r).parts
+	runner.check(_near(p.precise, 10 - 2), "헛놓기 −2(정확한 손발) %s" % [p])
+	runner.check(_near(p.holds, 10.0 * 18 / 20), "홀드 수: 봇 18번, 나 20번 → 10 × 18/20 %s" % [p])
 
 
-## 잡은 자리의 품질(홀드를 얼마나 좋은 곳에 잡았나) 평균이 기준보다 낮으면 6점 중 그 비율만.
+## 홀드 수(2026-12-02 사용자 "봇이 검증하며 수행한 홀드 개수를 가장높은 점수로 … 사람이 했을 때 그 점수를 넘어갈수도 있어"):
+## 봇보다 적게 짚으면 10점을 넘고, 총점도 100을 넘을 수 있다.
+func test_holds_can_beat_bot() -> void:
+	var r := _route(false)
+	var rec := _rec(r)
+	rec.events = rec.events.slice(0, 15)
+	var s := ScoreCalc.score(rec, r)
+	runner.check(_near(s.parts.holds, 12) and s.total > 100.0, "15번에 오르면 10 × 18/15 = 12, 총점 100 넘음 %s" % [s])
+
+
+## 잡은 자리의 품질(홀드를 얼마나 좋은 곳에 잡았나) 평균이 기준보다 낮으면 4점 중 그 비율만.
 func test_precise_grab_quality() -> void:
 	var r := _route()
 	var rec := _rec(r)
 	for e in rec.events:
-		e["quality"] = 0.6  # 기준 0.8의 0.75배 → 6 × 0.75 = 4.5 → 14 + 4.5
-	runner.check(_near(ScoreCalc.score(rec, r).parts.precise, 18.5), "품질 0.75배 → 18.5 %s" % [ScoreCalc.score(rec, r).parts])
+		e["quality"] = 0.6  # 기준 0.8의 0.75배 → 4 × 0.75 = 3 → 6 + 3
+	runner.check(_near(ScoreCalc.score(rec, r).parts.precise, 9), "품질 0.75배 → 9 %s" % [ScoreCalc.score(rec, r).parts])
 	for e in rec.events:
 		e["quality"] = 0.95
-	runner.check(_near(ScoreCalc.score(rec, r).parts.precise, 20), "기준보다 좋으면 만점(넘지 않음)")
+	runner.check(_near(ScoreCalc.score(rec, r).parts.precise, 10), "기준보다 좋으면 만점(넘지 않음)")
 
 
 func test_gates_once_and_only_on_slot() -> void:
