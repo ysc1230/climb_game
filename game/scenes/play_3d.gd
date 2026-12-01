@@ -499,6 +499,11 @@ func _add_route_volume(v: Dictionary) -> void:
 	var vc: Color = VOLUME_COLORS[absi(hash(str(v.id))) % VOLUME_COLORS.size()]
 	var m := _toon(vc, vc.darkened(0.5))
 	m.set_shader_parameter("speckle", true)
+	if logic.route.wall_style == "rock":  # 자연 암벽: 볼륨도 바위(벽과 같은 바위 무늬, 월드 좌표로, 2026-12-02 산 문제)
+		var st: Dictionary = _style()
+		m = _wall_mat(st.wall.darkened(0.08), st.wall_shade)
+		m.set_shader_parameter("wall_uv", false)
+		m.set_shader_parameter("rock_bump", 0.0)
 	var node := _mesh(volume_mesh(fold, v), m, true)
 	wall_root.add_child(node)
 	volume_nodes[v.id] = node

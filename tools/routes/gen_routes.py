@@ -32,6 +32,24 @@ def build(r):
             s["hand_area"] = {"matchable": True}
         holds.append({"hold_id": h["hid"], "slots": [s]})
         slot_of[h["hid"]] = "%s/%s/%s" % (rid, h["hid"], sid)
+    # 볼륨(2026-12-02, Volumes.edges·face와 같은 규칙): (id, shape, x, y, size, rot). 모서리는 합손 칸, 위를 보는 삼각 면은 발 비비기 칸.
+    # moves·start에서는 "V01/edge_t"처럼 부른다.
+    vols = []
+    for vid, shape, vx, vy, size, rot in r.get("volumes", []):
+        side = {"S": 0.3, "M": 0.5, "L": 0.8}[size] * 0.5
+        dx, dy = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}[rot % 360]
+        es = []
+        for sid, nx, ny, erot in (("edge_t", 0, 1, 0), ("edge_r", 1, 0, 90), ("edge_b", 0, -1, 180), ("edge_l", -1, 0, 270)):
+            if shape == "wedge" and nx * dx + ny * dy < -0.5:
+                continue
+            es.append({"slot_id": sid, "pos": [round(vx + nx * side, 3), round(vy + ny * side, 3)], "allowed": ["LH", "RH"], "hold_type": "volume",
+                       "size": size, "rot_deg": erot, "hand_area": {"matchable": True}, "no_feet": sid == "edge_b"})
+            slot_of["%s/%s" % (vid, sid)] = "%s/%s/%s" % (rid, vid, sid)
+        if shape == "wedge" and dy <= -0.5:
+            es.append({"slot_id": "face", "pos": [vx, vy], "allowed": ["LF", "RF"], "hold_type": "volume_face", "size": size, "rot_deg": 0})
+            slot_of["%s/face" % vid] = "%s/%s/face" % (rid, vid)
+        holds.append({"hold_id": vid, "slots": es})
+        vols.append({"id": vid, "shape": shape, "x": vx, "y": vy, "size": size, "rot": rot})
     if "top" in r:
         # 탑 하나(2026-11-26 사용자 "탑홀드는 무조건 하나", 종류는 제각각): 두 손이 같은 합손 칸을 잡으면 완등
         t = r["top"]
@@ -74,6 +92,8 @@ def build(r):
         d["wall_sections"] = [{"from_y": float(y), "deg": float(a)} for y, a in r["walls"]]
     if "style" in r:
         d["wall_style"] = r["style"]
+    if vols:
+        d["volumes"] = vols
     if "terrain" in r:  # 자연 암벽 지형(2026-11-29): (x, y, rx, ry, d), id는 T01부터
         d["terrain"] = [{"id": "T%02d" % (i + 1), "x": t[0], "y": t[1], "rx": t[2], "ry": t[3], "d": t[4]} for i, t in enumerate(r["terrain"])]
     if "gates" in r:

@@ -54,12 +54,18 @@ static func wall_deg(grade: String) -> float:
 
 ## 홀드 수 상한(2026-11-22 사용자: "손발 홀드가 너무 많으면 안 돼"). 손홀드(정상 제외)·발 전용 홀드.
 ## 쉬운 등급(V0~V2)은 손 6·발 5, V3부터 손 5·발 4: 높은 등급은 동작이 멀고 손홀드를 발로도 딛는다.
-static func max_hands(grade: String) -> int:
-	return 6 if _n(grade) <= 2 else 5
+## 높이(탑 높이, m)에 비례(2026-12-02 사용자 "높이에 비례해서 바꾸는게 맞아 … 한두개 더 추가해도 돼"): 3m까지 그대로,
+## 넘으면 넘은 1m마다(올림) 하나에 둘을 더한다(5m +4, 6m +5). 손홀드 사이 0.4m 안팎이라 5m는 손홀드 9개가 든다.
+static func height_extra(height: float) -> int:
+	return 0 if height <= 3.0 else ceili(height - 3.0 - 0.0001) + 2
 
 
-static func max_feet(grade: String) -> int:
-	return 5 if _n(grade) <= 2 else 4
+static func max_hands(grade: String, height := 0.0) -> int:
+	return (6 if _n(grade) <= 2 else 5) + height_extra(height)
+
+
+static func max_feet(grade: String, height := 0.0) -> int:
+	return (5 if _n(grade) <= 2 else 4) + height_extra(height)
 
 
 static func tip_id(grade: String) -> String:

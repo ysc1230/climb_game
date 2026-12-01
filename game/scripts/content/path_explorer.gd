@@ -18,6 +18,8 @@ var forbid := {}       # 세션 금지 플래그. 탐색에서도 그 기술이 
 var pull_only := false # 방향 기술 없이: 손은 위로 당기기(축 위)로만 잡는다(GateCheck.as_pull)
 var deadline := 0      # Time.get_ticks_msec() 기준 탐색 마감(0 = 없음). 문제 만들기 [봇 검사]는 5초(작업 6 §3)
 var expanded := 0
+var frontier := {}  # 가장 높이 간 상태(두 손 중 낮은 손 기준)의 손발 칸. 길이 없을 때 막힌 곳을 보려고(2026-12-02 산 문제)
+var _frontier_y := -INF
 
 
 ## 반환 {ok, steps: [[limb, key], ...], bot: SessionBot(재생 성공한 것), tries, expanded, log: PackedStringArray}.
@@ -38,7 +40,7 @@ static func explore(p_route: RouteDef, forbid := {}, pull_only := false, time_li
 		var path := ex._search()
 		if path.is_empty():
 			log.append("탐색 %d: 길을 찾지 못함(펼친 상태 %d)" % [attempt + 1, ex.expanded])
-			return {"ok": false, "steps": [], "bot": null, "tries": attempt + 1, "expanded": ex.expanded, "log": log}
+			return {"ok": false, "steps": [], "bot": null, "tries": attempt + 1, "expanded": ex.expanded, "log": log, "frontier": ex.frontier}
 		var steps: Array = path.map(func(e): return [e.limb, e.key])
 		var bot := SessionBot.run(p_route, steps, forbid, null, Callable(), forbid.is_empty())  # 금지 기술 검사가 아닐 때만 몸 옮기기 도움
 		if bot.ok():
@@ -47,7 +49,7 @@ static func explore(p_route: RouteDef, forbid := {}, pull_only := false, time_li
 		var i: int = clampi(bot.failed_step, 0, path.size() - 1)
 		ex.banned[path[i].sig] = true
 		log.append("탐색 %d: 재생이 #%d %s %s에서 막힘(%s) → 이 이동을 금지하고 다시 찾음" % [attempt + 1, i + 1, path[i].limb, path[i].key, bot.failure])
-	return {"ok": false, "steps": [], "bot": null, "tries": MAX_RETRY, "expanded": ex.expanded, "log": log}
+	return {"ok": false, "steps": [], "bot": null, "tries": MAX_RETRY, "expanded": ex.expanded, "log": log, "frontier": ex.frontier}
 
 
 func _search() -> Array:
@@ -69,6 +71,10 @@ func _search() -> Array:
 		done[sig] = true
 		expanded += 1
 		var keys: Dictionary = states[sig]
+		var low := minf(route.slot_pos(keys[&"LH"]).y, route.slot_pos(keys[&"RH"]).y)
+		if low > _frontier_y:
+			_frontier_y = low
+			frontier = keys
 		if _is_goal(keys):
 			var path: Array = []
 			var cur := sig

@@ -60,8 +60,16 @@ func test_general_routes_hold_caps() -> void:
 		if r.mode != "general":
 			continue
 		var m := PlacementMetrics.measure(r)
-		runner.check(m.hand_holds <= GradeInfo.max_hands(r.grade) and m.foot_only <= GradeInfo.max_feet(r.grade),
-			"%s %s 손 %d/%d 발 %d/%d" % [r.route_id, r.grade, m.hand_holds, GradeInfo.max_hands(r.grade), m.foot_only, GradeInfo.max_feet(r.grade)])
+		var mh := GradeInfo.max_hands(r.grade, m.height)
+		var mf := GradeInfo.max_feet(r.grade, m.height)
+		runner.check(m.hand_holds <= mh and m.foot_only <= mf, "%s %s 손 %d/%d 발 %d/%d" % [r.route_id, r.grade, m.hand_holds, mh, m.foot_only, mf])
+
+
+## 높은 문제는 상한이 늘어난다(2026-12-02 사용자 "높이에 비례해서 바꾸는게 맞아 … 한두개 더 추가해도 돼"): 3m까지 그대로, 넘으면 1m마다 +1에 +2.
+func test_hold_caps_scale_with_height() -> void:
+	runner.check(GradeInfo.max_hands("V6", 3.0) == 5 and GradeInfo.max_feet("V6", 3.0) == 4, "3m: 그대로")
+	runner.check(GradeInfo.max_hands("V6", 5.0) == 9 and GradeInfo.max_feet("V6", 5.0) == 8, "5m: 손 9·발 8")
+	runner.check(GradeInfo.max_hands("V1", 6.2) == 12 and GradeInfo.max_hands("V7", 3.4) == 8, "6.2m 쉬운 등급 12, 3.4m 8")
 
 
 ## 실험 앱은 모든 등급을 연다(2026-11-22 사용자). 테스트의 Progress.new()는 잠금 규칙 그대로.

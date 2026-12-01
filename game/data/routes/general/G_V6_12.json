@@ -1,0 +1,671 @@
+{
+ "bounds": {
+  "x_max": 1.5,
+  "x_min": -1.5,
+  "y_max": 6.5,
+  "y_min": 0.0
+ },
+ "check_swapped": false,
+ "content_version": 1,
+ "crux_steps": {},
+ "fail_line_y": -0.5,
+ "goal_slots": [
+  "G_V6_12/G01/hand_1"
+ ],
+ "grade": "V6",
+ "holds": [
+  {
+   "hold_id": "H01",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "jug",
+     "pos": [
+      -0.3,
+      1.45
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "H02",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "jug",
+     "pos": [
+      0.3,
+      1.45
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "H03",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "pinch",
+     "pos": [
+      -0.3,
+      2.3
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "H05",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      -0.1,
+      2.7
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "H06",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      0.25,
+      3.1
+     ],
+     "rot_deg": 90,
+     "size": "L",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "H08",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      0.3,
+      4.15
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "H09",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "pocket",
+     "pos": [
+      -0.25,
+      4.55
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "hand_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F01",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      -0.15,
+      0.1
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F02",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      0.18,
+      0.1
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F03",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      0.25,
+      0.5
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F04",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      -0.2,
+      0.9
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F05",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      0.1,
+      1.25
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F06",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      -0.1,
+      1.7
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F07",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      0.1,
+      2.4
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "F08",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hold_type": "crimp",
+     "pos": [
+      -0.05,
+      3.3
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "foot_1"
+    }
+   ]
+  },
+  {
+   "hold_id": "V01",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": false,
+     "pos": [
+      -0.3,
+      3.75
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "edge_t"
+    },
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": false,
+     "pos": [
+      -0.05,
+      3.5
+     ],
+     "rot_deg": 90,
+     "size": "M",
+     "slot_id": "edge_r"
+    },
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": false,
+     "pos": [
+      -0.55,
+      3.5
+     ],
+     "rot_deg": 270,
+     "size": "M",
+     "slot_id": "edge_l"
+    }
+   ]
+  },
+  {
+   "hold_id": "V02",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": false,
+     "pos": [
+      0.4,
+      2.25
+     ],
+     "rot_deg": 0,
+     "size": "M",
+     "slot_id": "edge_t"
+    },
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": false,
+     "pos": [
+      0.65,
+      2.0
+     ],
+     "rot_deg": 90,
+     "size": "M",
+     "slot_id": "edge_r"
+    },
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": true,
+     "pos": [
+      0.4,
+      1.75
+     ],
+     "rot_deg": 180,
+     "size": "M",
+     "slot_id": "edge_b"
+    },
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "volume",
+     "no_feet": false,
+     "pos": [
+      0.15,
+      2.0
+     ],
+     "rot_deg": 270,
+     "size": "M",
+     "slot_id": "edge_l"
+    }
+   ]
+  },
+  {
+   "hold_id": "G01",
+   "slots": [
+    {
+     "allowed": [
+      "LH",
+      "RH"
+     ],
+     "hand_area": {
+      "matchable": true
+     },
+     "hold_type": "jug",
+     "pos": [
+      0.05,
+      5.0
+     ],
+     "rot_deg": 0,
+     "size": "L",
+     "slot_id": "hand_1"
+    }
+   ]
+  }
+ ],
+ "intended_moves": [
+  [
+   "LH",
+   "G_V6_12/F04/foot_1"
+  ],
+  [
+   "RH",
+   "G_V6_12/F05/foot_1"
+  ],
+  [
+   "RF",
+   "G_V6_12/F03/foot_1"
+  ],
+  [
+   "LH",
+   "G_V6_12/V02/edge_l"
+  ],
+  [
+   "RH",
+   "G_V6_12/F06/foot_1"
+  ],
+  [
+   "LF",
+   "G_V6_12/F04/foot_1"
+  ],
+  [
+   "LH",
+   "G_V6_12/V02/edge_t"
+  ],
+  [
+   "RH",
+   "G_V6_12/V02/edge_r"
+  ],
+  [
+   "RF",
+   "G_V6_12/F05/foot_1"
+  ],
+  [
+   "LH",
+   "G_V6_12/H05/hand_1"
+  ],
+  [
+   "LF",
+   "G_V6_12/F06/foot_1"
+  ],
+  [
+   "RH",
+   "G_V6_12/V02/edge_t"
+  ],
+  [
+   "RH",
+   "G_V6_12/H06/hand_1"
+  ],
+  [
+   "RF",
+   "G_V6_12/V02/edge_l"
+  ],
+  [
+   "LH",
+   "G_V6_12/F08/foot_1"
+  ],
+  [
+   "LH",
+   "G_V6_12/V01/edge_l"
+  ],
+  [
+   "LF",
+   "G_V6_12/H03/hand_1"
+  ],
+  [
+   "RF",
+   "G_V6_12/F07/foot_1"
+  ],
+  [
+   "LF",
+   "G_V6_12/H05/hand_1"
+  ],
+  [
+   "RH",
+   "G_V6_12/V01/edge_t"
+  ],
+  [
+   "RF",
+   "G_V6_12/H06/hand_1"
+  ],
+  [
+   "RH",
+   "G_V6_12/H09/hand_1"
+  ],
+  [
+   "LF",
+   "G_V6_12/F08/foot_1"
+  ],
+  [
+   "LH",
+   "G_V6_12/V01/edge_t"
+  ],
+  [
+   "LH",
+   "G_V6_12/G01/hand_1"
+  ],
+  [
+   "RH",
+   "G_V6_12/G01/hand_1"
+  ]
+ ],
+ "mode": "general",
+ "name_ko": "능선",
+ "note": "컨셉: 산 능선을 타고 오른다. 0~1.5m 뒤로 15° 누운 바위(발 디딤 움푹), 1.5~3.0m 수직에 큰 혹과 바위 덩어리(상자), 3.0~4.2m 35° 헤드월에 삼각 턱, 4.2m부터 누운 정상.",
+ "order": 1,
+ "platforms": [
+  {
+   "foot_slot_keys": [
+    "G_V6_12/F01/foot_1",
+    "G_V6_12/F02/foot_1"
+   ],
+   "platform_id": "P00",
+   "top_y": 0.1,
+   "x_range": [
+    -0.5,
+    0.6
+   ]
+  }
+ ],
+ "required_techniques": [],
+ "route_id": "G_V6_12",
+ "start_pose": {
+  "angle": 0.0,
+  "pelvis": [
+   0.05,
+   0.75
+  ],
+  "slots": {
+   "LF": "G_V6_12/F01/foot_1",
+   "LH": "G_V6_12/H01/hand_1",
+   "RF": "G_V6_12/F02/foot_1",
+   "RH": "G_V6_12/H02/hand_1"
+  }
+ },
+ "terrain": [
+  {
+   "d": -0.15,
+   "id": "T01",
+   "rx": 0.35,
+   "ry": 0.35,
+   "x": -0.25,
+   "y": 0.9
+  },
+  {
+   "d": 0.25,
+   "id": "T02",
+   "rx": 0.7,
+   "ry": 0.6,
+   "x": 0.15,
+   "y": 2.35
+  },
+  {
+   "d": 0.25,
+   "id": "T03",
+   "rx": 0.5,
+   "ry": 0.4,
+   "x": -0.3,
+   "y": 4.65
+  }
+ ],
+ "time_medal_seconds": 120,
+ "validation_status": "Draft",
+ "volumes": [
+  {
+   "id": "V01",
+   "rot": 0,
+   "shape": "wedge",
+   "size": "M",
+   "x": -0.3,
+   "y": 3.5
+  },
+  {
+   "id": "V02",
+   "rot": 0,
+   "shape": "box",
+   "size": "M",
+   "x": 0.4,
+   "y": 2.0
+  }
+ ],
+ "wall_sections": [
+  {
+   "deg": -15.0,
+   "from_y": 0.0
+  },
+  {
+   "deg": 0.0,
+   "from_y": 1.5
+  },
+  {
+   "deg": 35.0,
+   "from_y": 3.0
+  },
+  {
+   "deg": -10.0,
+   "from_y": 4.2
+  }
+ ],
+ "wall_style": "rock",
+ "score_ref": {
+  "grabs": 26,
+  "quality": 0.879,
+  "spent_per_m": 73.37
+ },
+ "score_gates": []
+}

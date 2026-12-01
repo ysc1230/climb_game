@@ -193,7 +193,7 @@ func test_courses_json_content() -> void:
 func test_index_real_data() -> void:
 	# 2026-11-26 사용자 "기존문제 다 삭제"(옛 22개, tests/fixtures에 시험용으로 일부 남김): 등급마다 컨셉 문제(G_Vn_11)
 	var idx := ContentIndex.load_all()
-	runner.check(idx.grades() == (["V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7"] as Array[String]), "등급 %s" % [idx.grades()])
+	runner.check(idx.grades() == (["V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"] as Array[String]), "등급 %s" % [idx.grades()])
 	for g in idx.grades():
 		runner.check(idx.general(g).size() >= 1 and idx.general(g)[0].route_id == "G_%s_11" % g, "%s 첫 문제는 컨셉 문제 %s" % [g, idx.general(g).map(func(r): return r.route_id)])
 	runner.check(idx.route("G_V3_11") != null and idx.route("G_V3_02") == null and idx.route("NOPE") == null, "route 조회(옛 문제는 없음)")
