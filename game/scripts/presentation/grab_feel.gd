@@ -15,8 +15,10 @@ static func pick(ev: Dictionary, slot: Dictionary) -> Dictionary:
 				return {"sound": &"step_foot", "vib_ms": 12, "vib_amp": 0.3, "puff": &"dust"}
 			var ha: Dictionary = slot.get("hand_area", {})
 			var hw := float(ha.get("half_width", 0.08))
+			if ev.get("airborne_catch", false):
+				return {"sound": &"grab_big", "vib_ms": 22, "vib_amp": 0.7, "puff": &"chalk_dyno"}
 			if hw >= BIG_HW or bool(ha.get("matchable", false)):
-				return {"sound": &"grab_big", "vib_ms": 22, "vib_amp": 0.7, "puff": &"chalk"}
+				return {"sound": &"grab_big", "vib_ms": 22, "vib_amp": 0.7, "puff": &"chalk_heavy"}
 			if hw < SMALL_HW:
 				return {"sound": &"grab_small", "vib_ms": 12, "vib_amp": 0.35, "puff": &"chalk_small"}
 			return {"sound": &"grab_mid", "vib_ms": 18, "vib_amp": 0.5, "puff": &"chalk"}

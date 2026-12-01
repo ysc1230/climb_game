@@ -11,13 +11,19 @@ func _hand_slot(hw: float, matchable := false) -> Dictionary:
 func test_pick_hand_sizes() -> void:
 	var ev := {"type": "grab", "limb": &"LH"}
 	var big := GrabFeel.pick(ev, _hand_slot(0.12))
-	runner.check(big.sound == &"grab_big" and big.vib_ms == 22 and is_equal_approx(big.vib_amp, 0.7) and big.puff == &"chalk", "큰 홀드 %s" % [big])
+	runner.check(big.sound == &"grab_big" and big.vib_ms == 22 and is_equal_approx(big.vib_amp, 0.7) and big.puff == &"chalk_heavy", "큰 홀드 %s" % [big])
 	var mid := GrabFeel.pick(ev, _hand_slot(0.06))
 	runner.check(mid.sound == &"grab_mid" and mid.vib_ms == 18 and is_equal_approx(mid.vib_amp, 0.5) and mid.puff == &"chalk", "보통 %s" % [mid])
 	var small := GrabFeel.pick(ev, _hand_slot(0.04))
 	runner.check(small.sound == &"grab_small" and small.vib_ms == 12 and is_equal_approx(small.vib_amp, 0.35) and small.puff == &"chalk_small", "작은 %s" % [small])
 	var m := GrabFeel.pick(ev, _hand_slot(0.04, true))
-	runner.check(m.sound == &"grab_big", "합손 홀드는 큰 소리 %s" % [m])
+	runner.check(m.sound == &"grab_big" and m.puff == &"chalk_heavy", "합손 홀드는 큰 홀드 피드백 %s" % [m])
+
+
+func test_airborne_catch_uses_one_larger_burst() -> void:
+	var catch_effect := GrabFeel.pick({"type": "grab", "limb": &"LH", "airborne_catch": true}, _hand_slot(0.04))
+	runner.check(catch_effect.puff == &"chalk_dyno", "다이노 손 잡기는 홀드 크기와 무관하게 큰 초크")
+	runner.check(GrabFeel.pick({"type": "dyno_catch", "limb": &"LH"}, {}).is_empty(), "같은 잡기에 효과를 중복하지 않음")
 
 
 func test_pick_foot_and_miss() -> void:

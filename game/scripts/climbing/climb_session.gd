@@ -489,14 +489,15 @@ func _try_pad_foot_swap(foot: StringName) -> bool:
 	return true
 
 
-func _attach(limb: StringName, key: String, point: Vector2, contact: ContactInfo) -> void:
+func _attach(limb: StringName, key: String, point: Vector2, contact: ContactInfo, airborne_catch := false) -> void:
 	var l: Dictionary = limbs[limb]
 	l.state = "Attached"
 	l.key = key
 	l.grab = point
 	l.pos = point
 	l.contact = contact
-	_log_event({"type": "grab", "limb": limb, "key": key, "quality": contact.quality if contact != null else 1.0})
+	_log_event({"type": "grab", "limb": limb, "key": key, "point": point, "airborne_catch": airborne_catch,
+		"quality": contact.quality if contact != null else 1.0})
 
 
 ## 검증 후 붙인다(기술 실행기용). 검증은 슬롯 존재와 PoseSolver.can_reach뿐이다.
@@ -1154,5 +1155,5 @@ func _dyno_feet_plan(hands: Dictionary) -> Dictionary:
 
 func _dyno_attach(limb: StringName, key: String, point: Vector2) -> void:
 	var contact := GripCheck.contact_for_pose(key, route.slots, limb, point, body.pos, body.angle, body.yaw, attached(), _contact_meta(), _endpoints(), forbid.has(&"grip_auto"))
-	_attach(limb, key, point, contact)
+	_attach(limb, key, point, contact, PoseSolver.is_hand(limb))
 	_log_event({"type": "dyno_catch", "limb": limb, "key": key})

@@ -2293,7 +2293,9 @@ func _feel_tick() -> void:
 			continue
 		feels.append(f)
 		if f.puff != &"" and session.limbs.has(StringName(ev.get("limb", &""))):
-			puffs.append({"pos": session.limbs[StringName(ev.limb)].pos, "kind": f.puff})
+			var limb: StringName = ev.limb
+			var pos: Vector2 = ev.get("point", session.limbs[limb].pos)
+			puffs.append({"pos": pos, "key": key, "kind": f.puff})
 	_feel_seq = session.event_seq
 	var top := GrabFeel.strongest(feels)  # 한 틱에 소리·진동은 가장 센 것 하나(가루는 손발마다)
 	if not top.is_empty():
@@ -2330,6 +2332,10 @@ func _celebrate() -> void:
 	_apply(router.cancel_all())
 	celebrate_left = CELEBRATE_SECONDS
 	message_ticks = 0  # 남아 있던 안내 문구를 지운다
+	for hand in [PoseSolver.LH, PoseSolver.RH]:
+		var contact: Dictionary = session.limbs[hand]
+		if route.goal_slots.has(contact.key):
+			puffs.append({"pos": contact.grab, "key": contact.key, "kind": &"finish"})
 	_play("fanfare")
 	_vibrate(60)
 	get_tree().create_timer(0.16).timeout.connect(_vibrate.bind(120))

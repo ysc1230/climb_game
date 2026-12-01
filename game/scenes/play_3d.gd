@@ -49,6 +49,8 @@ func _ready() -> void:
 	_build_environment()
 	_build_wall()
 	_build_holds()
+	add_child(_puff_root)
+	_build_puff_resources()
 	if not _build_model():
 		_build_character()
 	# 발 하중 표시(docs/25): 채운 삼각형 = Loaded, 빈 삼각형 = Attached·Unloaded
@@ -791,6 +793,7 @@ func _place_segment(part: MeshInstance3D, a: Vector3, b: Vector3, radius: float)
 func _process(delta: float) -> void:
 	if logic == null or logic.session == null:
 		return
+	_puff_root.visible = not logic.overlay.fall_review
 	if logic.overlay.fall_review:
 		_show_fall_pose()
 		return
@@ -1540,37 +1543,110 @@ func limb_chain_screen(limb: StringName) -> PackedVector2Array:
 	return out
 
 
-## 잡을 때 초크 가루·발 먼지(표현만, docs/superpowers/specs/2026-11-19-1-feel-design.md §1.4). logic.puffs를 가져가 비운다.
+const MAX_PUFF_EMITTERS := 20
+const CHALK_STRENGTH := {&"chalk_small": 0.65, &"chalk": 1.0, &"chalk_heavy": 1.16, &"chalk_dyno": 1.36}
+var _puff_root := Node3D.new()
+var _powder_mesh: QuadMesh
+var _grain_mesh: SphereMesh
+var _puff_fade: Gradient
+var _powder_growth: Curve
+
+
+## 입자마다 메시를 만들지 않는다. 카메라를 향하는 작은 가루 텍스처와 낮은 면수의 알갱이를 공유한다.
+func _build_puff_resources() -> void:
+	const SIZE := 48
+	var img := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 291
+	noise.frequency = 0.19
+	for y in SIZE:
+		for x in SIZE:
+			var uv := Vector2(x + 0.5, y + 0.5) * (2.0 / SIZE) - Vector2.ONE
+			var edge := maxf(1.0 - uv.length(), 0.0)
+			var grain := 0.8 + 0.65 * noise.get_noise_2d(x, y)
+			img.set_pixel(x, y, Color(1, 1, 1, pow(edge, 1.15) * grain))
+	var powder := _unshaded(Color.WHITE)
+	powder.albedo_texture = ImageTexture.create_from_image(img)
+	powder.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	powder.vertex_color_use_as_albedo = true
+	powder.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	powder.billboard_keep_scale = true
+	_powder_mesh = QuadMesh.new()
+	_powder_mesh.size = Vector2.ONE * 0.18
+	_powder_mesh.material = powder
+
+	var grain := _unshaded(Color.WHITE)
+	grain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grain.vertex_color_use_as_albedo = true
+	_grain_mesh = SphereMesh.new()
+	_grain_mesh.radius = 0.011
+	_grain_mesh.height = 0.022
+	_grain_mesh.radial_segments = 6
+	_grain_mesh.rings = 2
+	_grain_mesh.material = grain
+
+	_puff_fade = Gradient.new()
+	_puff_fade.offsets = PackedFloat32Array([0.0, 0.24, 1.0])
+	_puff_fade.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)])
+	_powder_growth = Curve.new()
+	_powder_growth.add_point(Vector2(0.0, 0.58))
+	_powder_growth.add_point(Vector2(0.35, 0.95))
+	_powder_growth.add_point(Vector2(1.0, 1.0))
+
+
+## 성공한 접점에만 터뜨린다. 벽의 경사·볼륨 위 홀드는 그 홀드의 겉면 깊이를 쓴다.
 func _spawn_puffs() -> void:
 	for p in logic.puffs:
 		var kind: StringName = p.kind
-		var e := CPUParticles3D.new()
-		e.one_shot = true
-		e.emitting = false
-		e.amount = {&"chalk": 12, &"chalk_small": 6, &"dust": 6}.get(kind, 8)
-		e.lifetime = 0.4
-		e.explosiveness = 0.95
-		e.direction = Vector3(0, 0.3, 1)
-		e.spread = 70.0
-		e.initial_velocity_min = 0.15
-		e.initial_velocity_max = 0.45
-		e.gravity = Vector3(0, -0.6, 0)
-		e.scale_amount_min = 0.6
-		e.scale_amount_max = 1.2
-		var m := SphereMesh.new()
-		m.radius = 0.008
-		m.height = 0.016
-		e.mesh = m
-		var col := Color(1, 1, 1, 0.85) if kind != &"dust" else Color(0.72, 0.66, 0.6, 0.7)
-		var pm := _unshaded(col)
-		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		e.material_override = pm
-		var pp := Vector3((p.pos as Vector2).x, (p.pos as Vector2).y, float(p.get("z", CONTACT_DEPTH + 0.06)))
-		if p.get("world", false):
-			e.position = pp  # 착지 먼지는 월드(매트)
+		var pos: Vector2 = p.pos
+		var world := bool(p.get("world", false))
+		var key := str(p.get("key", ""))
+		var is_dust := kind == &"dust"
+		var depth := float(climber_pose.surface_depth.get(key, PoseSolver.contact_depth(pos)))
+		if is_dust and not world:
+			pos.y += float(climber_pose.surface_top.get(key, 0.0))
+		var z := float(p.z) if world else depth + (0.035 if is_dust else 0.10)
+		var point := Vector3(pos.x, pos.y, z)
+		var at := Transform3D(Basis(), point) if world else _wall_xform(Transform3D(Basis(), point))
+		if is_dust:
+			_emit_puff(at, _powder_mesh, 5, 0.60, Color(0.76, 0.65, 0.52, 0.82))
+		elif kind == &"finish":
+			_emit_puff(at, _grain_mesh, 19, 1.15, Color("ffda7e"))
 		else:
-			_on_wall(e, pp)  # 나머지는 벽 좌표(접힌 벽 위)
-		(self if p.get("world", false) else wall_root).add_child(e)
-		e.emitting = true
-		get_tree().create_timer(1.0).timeout.connect(e.queue_free)
+			var strength: float = CHALK_STRENGTH[kind]
+			_emit_puff(at, _powder_mesh, roundi(10 * strength), strength, Color(1.0, 0.99, 0.95, 0.87))
+			_emit_puff(at, _grain_mesh, roundi(17 * strength), strength, Color(1.0, 0.995, 0.97, 0.95))
 	logic.puffs.clear()
+
+
+func _emit_puff(at: Transform3D, mesh: Mesh, amount: int, strength: float, color: Color) -> void:
+	if _puff_root.get_child_count() >= MAX_PUFF_EMITTERS:
+		return
+	var soft := mesh == _powder_mesh
+	var e := CPUParticles3D.new()
+	e.emitting = false
+	e.one_shot = true
+	e.amount = amount
+	e.lifetime = 0.47 if soft else 0.34
+	e.lifetime_randomness = 0.23
+	e.explosiveness = 1.0
+	e.direction = Vector3(0.0, 0.25, 1.0).normalized()
+	e.spread = 86.0
+	e.initial_velocity_min = (0.42 if soft else 0.85) * strength
+	e.initial_velocity_max = (1.18 if soft else 1.90) * strength
+	e.gravity = Vector3(0.0, -0.75 if soft else -2.4, 0.0)
+	e.damping_min = 0.95 if soft else 0.50
+	e.damping_max = 1.4 if soft else 0.90
+	e.scale_amount_min = 0.65 * strength
+	e.scale_amount_max = 1.24 * strength
+	if soft:
+		e.scale_amount_curve = _powder_growth
+		e.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	e.mesh = mesh
+	e.color = color
+	e.color_ramp = _puff_fade
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	e.transform = at
+	_puff_root.add_child(e)
+	e.finished.connect(e.queue_free)
+	e.emitting = true
