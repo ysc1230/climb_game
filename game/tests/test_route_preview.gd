@@ -7,19 +7,21 @@ extends RefCounted
 var runner
 
 
+## 2026-12-02 사용자 "루트를 보여줄 때 스킵이 안되도록 … 정해진 초 안에 모든 루트들을 보여줘야하니 높이에 따라 속도를 빠르게":
+## 내려오는 시간은 높이와 상관없이 PAN_TIME(다시 하기 RETRY_PAN), 높을수록 빨리 내려온다.
 func test_full_timing() -> void:
 	var p := RoutePreview.new(4.0, 1.0)  # 3m
-	runner.check(is_equal_approx(p.hold_top, 0.8) and is_equal_approx(p.pan, 3.0 / 0.8) and is_equal_approx(p.hold_end, 1.0), "탑 0.8초 · 3m를 3.75초 · 끝 1초")
-	runner.check(is_equal_approx(p.dur, 0.8 + 3.75 + 1.0), "전체 %.2f초" % p.dur)
-	runner.check(is_equal_approx(RoutePreview.new(1.5, 1.0).pan, 1.2), "짧아도 1.2초")
-	runner.check(is_equal_approx(RoutePreview.new(9.0, 1.0).pan, 4.0), "길어도 4초")
+	runner.check(is_equal_approx(p.hold_top, 0.8) and is_equal_approx(p.pan, RoutePreview.PAN_TIME) and is_equal_approx(p.hold_end, 1.0), "탑 0.8초 · 내려오기 %.1f초 · 끝 1초" % RoutePreview.PAN_TIME)
+	var tall := RoutePreview.new(6.5, 1.0)  # 5.5m
+	runner.check(is_equal_approx(tall.dur, p.dur), "5.5m도 같은 시간(%.2f초): 더 빨리 내려옴" % tall.dur)
 	var flat := RoutePreview.new(1.0, 1.0)
 	runner.check(is_equal_approx(flat.pan, 0.0) and flat.dur > 1.5, "탑이 이미 보여도 탑·끝에 머문다(%.2f초)" % flat.dur)
 
 
 func test_retry_is_short() -> void:
 	var p := RoutePreview.new(4.0, 1.0, false)
-	runner.check(is_equal_approx(p.hold_top, 0.3) and is_equal_approx(p.hold_end, 0.0) and p.pan >= 1.0 and p.pan <= 2.0, "다시 하기: 0.3초 + %.2f초, 끝 멈춤 없음" % p.pan)
+	runner.check(is_equal_approx(p.hold_top, 0.3) and is_equal_approx(p.hold_end, 0.0) and is_equal_approx(p.pan, RoutePreview.RETRY_PAN), "다시 하기: 0.3초 + %.2f초, 끝 멈춤 없음" % p.pan)
+	runner.check(is_equal_approx(RoutePreview.new(6.5, 1.0, false).pan, RoutePreview.RETRY_PAN), "높아도 같은 시간")
 
 
 func test_cam_y_path() -> void:
@@ -41,15 +43,14 @@ func test_cam_y_path() -> void:
 	runner.check(p.done() and p.y() == 1.0, "1초 뒤 시작")
 
 
-func test_preview_skip_and_resume() -> void:
+func test_preview_pause_and_no_skip() -> void:
 	var p := RoutePreview.new(3.0, 1.0)
 	p.advance(0.5, false)
 	runner.check(is_equal_approx(p.t, 0.5), "흐름")
 	p.advance(0.5, true)
 	runner.check(is_equal_approx(p.t, 0.5), "일시정지 중 그대로")
 	runner.check(not p.done(), "아직")
-	p.skip()
-	runner.check(p.done() and p.y() == 1.0, "건너뛰면 끝·시작 높이")
+	runner.check(not p.has_method("skip"), "건너뛰기 없음")
 
 
 func test_title_shows_until_end() -> void:

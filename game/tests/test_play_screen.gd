@@ -29,6 +29,14 @@ func _press(n: Node2D, index: int) -> void:
 	n._input(e)
 
 
+func test_touch_does_not_skip_preview() -> void:
+	var n := _make()
+	n.route_preview = RoutePreview.new(3.0, 1.0)
+	_press(n, 0)
+	runner.check(n.route_preview != null and is_equal_approx(n.route_preview.t, 0.0), "루트 읽기 중 눌러도 건너뛰지 않음(2026-12-02 사용자)")
+	n.free()
+
+
 func test_pause_refused_during_preview() -> void:
 	var n := _make()
 	n.route_preview = RoutePreview.new(3.0, 1.0)

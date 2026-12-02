@@ -275,7 +275,7 @@
       3.25
      ],
      "rot_deg": 0,
-     "size": "M",
+     "size": "L",
      "slot_id": "foot_1"
     }
    ]
@@ -650,6 +650,12 @@
  ],
  "required_techniques": [],
  "route_id": "G_V8_11",
+ "score_gates": [],
+ "score_ref": {
+  "grabs": 28,
+  "quality": 0.922,
+  "spent_per_m": 69.96
+ },
  "start_pose": {
   "angle": 0.0,
   "pelvis": [
@@ -715,7 +721,7 @@
    "from_y": 0.0
   },
   {
-   "deg": 50.0,
+   "deg": 45.0,
    "from_y": 1.8
   },
   {
@@ -727,11 +733,5 @@
    "from_y": 4.5
   }
  ],
- "wall_style": "rock",
- "score_ref": {
-  "grabs": 28,
-  "quality": 0.921,
-  "spent_per_m": 76.48
- },
- "score_gates": []
+ "wall_style": "rock"
 }

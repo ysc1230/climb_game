@@ -688,9 +688,7 @@ func _input(event: InputEvent) -> void:
 			_overlay_event(event.index, event.position, false)  # [다시] 등을 누른 손가락의 뗌: 삼킴 표시를 지운다
 		elif event is InputEventMouseButton and not event.pressed:
 			_overlay_event(-1, event.position, false)
-		if press:  # 누르면 연출을 건너뛴다
-			if route_preview != null:
-				route_preview.skip()
+		if press:  # 누르면 축하 연출만 건너뛴다. 루트 읽기는 건너뛰지 않는다(2026-12-02 사용자)
 			celebrate_left = minf(celebrate_left, 0.001)
 		return
 	if event is InputEventScreenTouch and _overlay_event(event.index, event.position, event.pressed):
