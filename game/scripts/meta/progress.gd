@@ -32,8 +32,8 @@ var display := {}
 ## 기본 민감도 5·각도 10°(2026-11-20 사용자).
 ## 벽 기울기는 설정이 아니라 등급이 정한다(2026-11-22 사용자, GradeInfo.wall_deg).
 ## vol_master·vol_music·vol_sfx 소리 크기 0~10(SoundBus, 2026-11-29).
-## pad_size 손발 패드 크기 1~5, 3이 기본(2026-12-03, PlayTest.pad_diameter).
-const CONTROL_DEFAULTS := {"body": "drag", "tilt_sens": 5, "tilt_dead": 10.0, "tilt_with_drag": true, "vol_master": 10, "vol_music": 10, "vol_sfx": 10, "pad_size": 3}
+## pad_size 손발 패드 크기 1~5, 3이 기본(2026-12-03, PlayTest.pad_diameter). pad_inset 패드 위치(가장자리에서 안쪽) 1~5, 3이 기본(PlayTest.pad_x).
+const CONTROL_DEFAULTS := {"body": "drag", "tilt_sens": 5, "tilt_dead": 10.0, "tilt_with_drag": true, "vol_master": 10, "vol_music": 10, "vol_sfx": 10, "pad_size": 3, "pad_inset": 3}
 const TILT_SENS_MAX := 10
 const PAD_SIZE_MAX := 5
 const TILT_DEAD_MAX := 20.0
@@ -108,7 +108,7 @@ func set_control(key: String, value: Variant) -> void:
 			control[key] = bool(value)
 		"vol_master", "vol_music", "vol_sfx":
 			control[key] = clampi(int(value), 0, SoundBus.MAX)
-		"pad_size":
+		"pad_size", "pad_inset":
 			control[key] = clampi(int(value), 1, PAD_SIZE_MAX)
 
 

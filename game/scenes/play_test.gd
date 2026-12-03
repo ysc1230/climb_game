@@ -440,17 +440,25 @@ static func pad_diameter(k: float, pad_size: int) -> float:
 	return 160.0 * k * float(PAD_SCALES[clampi(pad_size, 1, PAD_SCALES.size()) - 1])
 
 
+
+## 패드 중심 x(화면 너비 비율, 왼쪽 패드 기준): 설정 패드 위치 1~5단계(3 = 0.11, 클수록 안쪽).
+const PAD_XS := [0.075, 0.09, 0.11, 0.13, 0.15]
+static func pad_x(pad_inset: int) -> float:
+	return float(PAD_XS[clampi(pad_inset, 1, PAD_XS.size()) - 1])
+
+
 func _layout() -> void:
 	var size := get_viewport_rect().size
 	ui_k = maxf(minf(size.x / 1600.0, size.y / 900.0), 0.25)
 	var pad_d := pad_diameter(ui_k, int(game.progress.control_get("pad_size")) if game != null else 3)
-	router.set_pad(&"LH", Vector2(0.11, 0.30) * size, pad_d)
-	router.set_pad(&"LF", Vector2(0.11, 0.72) * size, pad_d)
-	router.set_pad(&"RH", Vector2(0.89, 0.30) * size, pad_d)
-	router.set_pad(&"RF", Vector2(0.89, 0.72) * size, pad_d)
+	var px := pad_x(int(game.progress.control_get("pad_inset")) if game != null else 3)
+	router.set_pad(&"LH", Vector2(px, 0.30) * size, pad_d)
+	router.set_pad(&"LF", Vector2(px, 0.72) * size, pad_d)
+	router.set_pad(&"RH", Vector2(1.0 - px, 0.30) * size, pad_d)
+	router.set_pad(&"RF", Vector2(1.0 - px, 0.72) * size, pad_d)
 	# 네 패드 사이의 네모 공간: 여기서 끌면 몸통(골반 목표)을 그 방향으로 옮긴다(docs/03 v0.9)
 	var r := pad_d * 0.5
-	router.body_area = Rect2(Vector2(0.11 * size.x + r + 12 * ui_k, 0.30 * size.y - r), Vector2(0.78 * size.x - 2 * r - 24 * ui_k, 0.42 * size.y + 2 * r))
+	router.body_area = Rect2(Vector2(px * size.x + r + 12 * ui_k, 0.30 * size.y - r), Vector2((1.0 - 2.0 * px) * size.x - 2 * r - 24 * ui_k, 0.42 * size.y + 2 * r))
 	var dpi := float(DisplayServer.screen_get_dpi())
 	router.deadzone_px = maxf(10.0 * ui_k, DEADZONE_MM / 25.4 * dpi)
 	px_per_m = maxf(minf(size.x * 0.56 / PLAY_W, size.y / PLAY_H), 10.0)
