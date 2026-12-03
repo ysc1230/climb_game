@@ -31,7 +31,8 @@ const ROLE_KO := {"hand": "손", "foot": "발", "top": "탑"}
 const SIZE_KO := {"S": "작게", "M": "보통", "L": "크게"}
 const ZOOM_FOCUS := 3.0   # 점검 창 [보기]: 이 높이(m)만 보이게 조금 다가간다
 const PICK_R := 0.13      # 홀드를 누른 것으로 보는 거리(m)
-const BOT_MS := 25000     # [봇으로 확인] 길 찾기 시간 한도(가파른 벽 13~16초)
+const BOT_LATE := "봇이 시간 안에 길을 다 찾지 못했어요(길이 없다는 뜻은 아니에요)."
+const BOT_MS := 40000     # [봇으로 확인] 길 찾기 시간 한도(가파른 벽 13~16초, 볼륨 넷 약 30초: 2026-12-04)
 const DRAG_PX := 14.0     # 이보다 움직이면 누르기가 아니라 끌기
 
 var view                  # EditorView
@@ -75,7 +76,7 @@ var _bot_result := {}
 var check_open := false   # 점검 창(못 만드는 이유·주의할 것, 2026-11-25 사용자)
 var _checks: Array = []    # 점검 창 줄 [{level: "block"|"warn"|"ok", text, hold, y}]
 var _warn: Array = []      # 주의할 것(고칠 때마다 RouteDraft.warnings)
-var _bot_ok := -1          # 봇 검사 결과: -1 모름, 0 못 찾음, 1 찾음(고치면 -1)
+var _bot_ok := -1          # 봇 검사 결과: -1 모름, 0 못 찾음, 1 찾음, 2 시간 모자람(고치면 -1)
 var share_open := false   # 저장·공유 창
 var share_busy := false
 var share_code := ""
@@ -173,8 +174,8 @@ func _process(delta: float) -> void:
 	if _bot_thread != null and not _bot_thread.is_alive():
 		var res: Dictionary = _bot_thread.wait_to_finish()
 		_bot_thread = null
-		_bot_ok = 1 if res.get("ok", false) else 0
-		_say("봇이 길을 찾았어요" if res.get("ok", false) else "봇이 길을 못 찾았어요. 직접 올라 보세요")
+		_bot_ok = 1 if res.get("ok", false) else (2 if res.get("timeout", false) else 0)
+		_say(["봇이 길을 못 찾았어요. 직접 올라 보세요", "봇이 길을 찾았어요", BOT_LATE][_bot_ok])
 	queue_redraw()
 
 
@@ -782,7 +783,7 @@ func _do(action: String, arg: String) -> void:
 				var r := draft.build()
 				_bot_thread = Thread.new()
 				# 2026-11-28: 홀드 12개 문제도 3~6초가 걸려 5초면 시간만 모자라 "못 찾음"이 됐다
-				_bot_thread.start(func() -> Dictionary: return {"ok": PathExplorer.explore(r, {}, false, BOT_MS).ok})
+				_bot_thread.start(func() -> Dictionary: return PathExplorer.explore(r, {}, false, BOT_MS))
 				_say("봇이 길을 찾는 중… (%d초)" % (BOT_MS / 1000))
 	queue_redraw()
 
@@ -880,6 +881,8 @@ func _check_items() -> Array:
 		out.append({"level": "warn", "text": w.text, "hold": w.hold, "y": w.y})
 	if _bot_ok == 0:
 		out.append({"level": "warn", "text": "봇이 길을 못 찾았어요. 직접 완등하면 올릴 수 있어요.", "hold": ""})
+	elif _bot_ok == 2:
+		out.append({"level": "warn", "text": BOT_LATE + " 직접 완등하면 올릴 수 있어요.", "hold": ""})
 	if out.is_empty():
 		out.append({"level": "ok", "text": "고칠 것 없음. [올라 보기]를 누르세요.", "hold": ""})
 	return out
@@ -969,7 +972,7 @@ func _draw() -> void:
 	var st := "홀드 %d/%d · %s벽 높이 %sm · 버전 %d · " % [draft.holds.size(), RouteDraft.MAX_HOLDS, "볼륨 %d/%d · " % [draft.volumes.size(), Volumes.MAX] if not draft.volumes.is_empty() else "", String.num(draft.wall_limit()), draft.version]
 	st += "고칠 것 없음" if _problems.is_empty() else _problems[0]
 	_text(Vector2(16 * k, size.y - 14 * k), st, 19, CHALK if _problems.is_empty() else WARN)
-	var nw := _warn.size() + (1 if _bot_ok == 0 else 0)
+	var nw := _warn.size() + (1 if _bot_ok == 0 or _bot_ok == 2 else 0)
 	_button(Rect2(Vector2(size.x - 330 * k, size.y - 42 * k), Vector2(320, 40) * k), "점검 · 고칠 것 %d · 살펴볼 것 %d" % [_problems.size(), nw], "check_open", "", 18,
 		not _problems.is_empty() or nw > 0)
 	if tut != null:

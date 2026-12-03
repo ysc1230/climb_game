@@ -22,7 +22,8 @@ var frontier := {}  # 가장 높이 간 상태(두 손 중 낮은 손 기준)의
 var _frontier_y := -INF
 
 
-## 반환 {ok, steps: [[limb, key], ...], bot: SessionBot(재생 성공한 것), tries, expanded, log: PackedStringArray}.
+## 반환 {ok, steps: [[limb, key], ...], bot: SessionBot(재생 성공한 것), tries, expanded, log: PackedStringArray, timeout}.
+## timeout: 못 찾은 까닭이 시간 한도(길이 없다는 뜻은 아님).
 ## forbid: 세션 금지 플래그(예: {&"cross": true}). 그 기술 없이 가는 길을 찾을 때 쓴다.
 static func explore(p_route: RouteDef, forbid := {}, pull_only := false, time_limit_ms := 0) -> Dictionary:
 	var ex := PathExplorer.new()
@@ -36,20 +37,21 @@ static func explore(p_route: RouteDef, forbid := {}, pull_only := false, time_li
 	for attempt in MAX_RETRY:
 		if ex.deadline > 0 and Time.get_ticks_msec() > ex.deadline:
 			log.append("탐색 %d: 시간 상한" % (attempt + 1))
-			break
+			return {"ok": false, "steps": [], "bot": null, "tries": attempt + 1, "expanded": ex.expanded, "log": log, "frontier": ex.frontier, "timeout": true}
 		var path := ex._search()
 		if path.is_empty():
-			log.append("탐색 %d: 길을 찾지 못함(펼친 상태 %d)" % [attempt + 1, ex.expanded])
-			return {"ok": false, "steps": [], "bot": null, "tries": attempt + 1, "expanded": ex.expanded, "log": log, "frontier": ex.frontier}
+			var late := ex.deadline > 0 and Time.get_ticks_msec() > ex.deadline  # 탐색이 시간에 걸려 멈춤
+			log.append("탐색 %d: %s(펼친 상태 %d)" % [attempt + 1, "시간 상한" if late else "길을 찾지 못함", ex.expanded])
+			return {"ok": false, "steps": [], "bot": null, "tries": attempt + 1, "expanded": ex.expanded, "log": log, "frontier": ex.frontier, "timeout": late}
 		var steps: Array = path.map(func(e): return [e.limb, e.key])
 		var bot := SessionBot.run(p_route, steps, forbid, null, Callable(), forbid.is_empty())  # 금지 기술 검사가 아닐 때만 몸 옮기기 도움
 		if bot.ok():
 			log.append("탐색 %d: 이동 %d개 길을 재생으로 확인(펼친 상태 %d)" % [attempt + 1, steps.size(), ex.expanded])
-			return {"ok": true, "steps": steps, "bot": bot, "tries": attempt + 1, "expanded": ex.expanded, "log": log}
+			return {"ok": true, "steps": steps, "bot": bot, "tries": attempt + 1, "expanded": ex.expanded, "log": log, "timeout": false}
 		var i: int = clampi(bot.failed_step, 0, path.size() - 1)
 		ex.banned[path[i].sig] = true
 		log.append("탐색 %d: 재생이 #%d %s %s에서 막힘(%s) → 이 이동을 금지하고 다시 찾음" % [attempt + 1, i + 1, path[i].limb, path[i].key, bot.failure])
-	return {"ok": false, "steps": [], "bot": null, "tries": MAX_RETRY, "expanded": ex.expanded, "log": log, "frontier": ex.frontier}
+	return {"ok": false, "steps": [], "bot": null, "tries": MAX_RETRY, "expanded": ex.expanded, "log": log, "frontier": ex.frontier, "timeout": false}
 
 
 func _search() -> Array:
@@ -84,7 +86,11 @@ func _search() -> Array:
 			return path
 		if done.size() > MAX_STATES or (deadline > 0 and Time.get_ticks_msec() > deadline):
 			break
-		var pose := _settle(keys, seeds[sig])
+		var seed: Vector3 = seeds[sig]
+		var sk := "%s|%d,%d,%d" % [sig, roundi(seed.x * 10.0), roundi(seed.y * 10.0), roundi(seed.z / 10.0)]
+		if not _settle_cache.has(sk):  # 다시 찾을 때(재생이 막혀 이동 하나를 금지) 같은 상태를 다시 자리 잡지 않는다(2026-12-04: 시도마다 2초)
+			_settle_cache[sk] = _settle(keys, seed)
+		var pose: Vector3 = _settle_cache[sk]
 		if not is_finite(pose.x):
 			continue
 		for mv in _moves(keys, pose):
@@ -164,6 +170,7 @@ func _moves(keys: Dictionary, pose: Vector3) -> Array:
 ## 처음 한 번만 잰다(2026-11-28: 상태마다 자리 잡기·힘 계산을 다시 해 한 상태 5.6ms, 가파른 벽에서 시간 안에 탑까지 못 갔다).
 ## 출발 자세(골반 10cm·각도 10° 단위)가 다르면 따로 잰다: 처음 것만 쓰면 크로스 수업에서 길이 없어졌다.
 var _move_cache := {}
+var _settle_cache := {}  # 상태 서명|출발 자세(10cm·10°) → 자리 잡은 자세
 
 
 func _moves_from(rest: Dictionary, limb: StringName, pose: Vector3) -> Dictionary:
