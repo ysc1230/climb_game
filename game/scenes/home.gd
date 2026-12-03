@@ -949,6 +949,7 @@ func _draw_make(size: Vector2) -> void:
 		_text(Vector2(x, size.y - 40 * k), make_msg, 19, Color(1, 0.75, 0.6))
 	if mine_delete != "":
 		var box := Rect2(Vector2(size.x * 0.5 - 300 * k, size.y * 0.5 - 110 * k), Vector2(600, 220) * k)
+		draw_rect(Rect2(Vector2(0, -top), size + Vector2(0, top)), Color(0.02, 0.04, 0.06, 0.66))  # 뒤 카드와 섞이지 않게 어둡게
 		_buttons = []
 		_shift_from = 0
 		_panel(box)
@@ -1235,7 +1236,7 @@ func _draw_settings(size: Vector2) -> void:
 	var step := 108.0 * k
 	if tall:  # 세로: 한 칸으로 위에서 아래로
 		w = size.x - 120 * k
-		step = 92.0 * k
+		step = 84.0 * k
 	for row in DISPLAY_ROWS:
 		var on: bool = game.progress.display_on(row[0])
 		var dim: bool = row[0] == "balance_hint" and not game.progress.display_on("balance")
@@ -1314,7 +1315,7 @@ func _draw_control_settings(at: Vector2, w: float) -> void:
 		draw_multiline_string(font, Vector2(x, y + 34 * k), "패드 사이 가운데를 끌어 몸을 옮기세요.", HORIZONTAL_ALIGNMENT_LEFT, w, int(17 * k), 2, DIM)
 		return
 	draw_multiline_string(font, Vector2(x, y + 34 * k), "폰을 기울이는 쪽으로 몸이 가요. 시작할 때 기울기가 0이에요.", HORIZONTAL_ALIGNMENT_LEFT, w, int(17 * k), 3, DIM)
-	y += 100 * k
+	y += (56.0 if tall else 100.0) * k  # 세로: 한 줄이라 덜 띄움
 	var sens := int(p.control_get("tilt_sens"))
 	var dead := float(p.control_get("tilt_dead"))
 	for row in [["민감도", "%d / %d" % [sens, Progress.TILT_SENS_MAX], "tilt_sens", sens, 1.0], ["반응 시작 각도", "%d°" % int(dead), "tilt_dead", dead, 1.0]]:

@@ -220,8 +220,13 @@ func _draw_done(ci: CanvasItem, size: Vector2, k: float) -> void:
 	if has_list:  # 수업 뒤 일반 문제 V0부터(작업 3 §3.7, [내 문제 만들기]는 작업 6 뒤)
 		acts.append(["일반 문제 V0부터", "general_v0"])
 		w += 240.0
-	var pw := minf(w * k, size.x - 40 * k)  # 세로 화면에서 넘치지 않게(2026-12-04)
-	_button_row(ci, Rect2(Vector2(size.x * 0.5 - pw * 0.5, size.y * 0.5), Vector2(pw, 64 * k)), acts, k)
+	if size.y > size.x:  # 세로 화면: 버튼을 위아래로(2026-12-04)
+		var bw := minf(460.0 * k, size.x - 80 * k)
+		for i in acts.size():
+			var r := Rect2(Vector2(size.x * 0.5 - bw * 0.5, size.y * 0.5 + i * 84 * k), Vector2(bw, 68 * k))
+			_button(ci, r, acts[i][0], acts[i][1], k, acts[i][1] in ["next", "next_course"])
+		return
+	_button_row(ci, Rect2(Vector2(size.x * 0.5 - w * 0.5 * k, size.y * 0.5), Vector2(w, 64) * k), acts, k)
 
 
 ## 목표 홀드 반짝임의 밝기(0~1). 약 1.4Hz로 계속 출렁인다.
@@ -306,18 +311,23 @@ func _button(ci: CanvasItem, r: Rect2, text: String, action: String, k: float, s
 ## 떨어진 뒤 조언 카드(화면 위쪽 가운데): 원인 한 줄 + 다음에 할 일 한 줄 + "눌러서 다시".
 func _draw_fall_card(ci: CanvasItem, size: Vector2, k: float) -> void:
 	var w := minf(1000.0 * k, size.x - 40 * k)
+	var tw := w - 64 * k
 	var tip := str(fall_card.get("tip", ""))
-	var h := ((176.0 if str(fall_card.get("advice", "")) != "" else 128.0) + (44.0 if tip != "" else 0.0)) * k
+	var advice := str(fall_card.get("advice", ""))
+	# 세로 화면은 좁아 조언·팁을 줄바꿈한다(2026-12-04): 줄 수만큼 높이를 늘린다
+	var ah := font_b.get_multiline_string_size("→ " + advice, HORIZONTAL_ALIGNMENT_LEFT, tw, int(28 * k)).y if advice != "" else 0.0
+	var th := font.get_multiline_string_size("※ " + tip, HORIZONTAL_ALIGNMENT_LEFT, tw, int(25 * k)).y if tip != "" else 0.0
+	var h := 128.0 * k + (ah + 14 * k if advice != "" else 0.0) + (th + 10 * k if tip != "" else 0.0)
 	var panel := Rect2(Vector2((size.x - w) * 0.5, 104 * k), Vector2(w, h))  # 위쪽: 매트에 떨어진 캐릭터를 가리지 않게
 	_box(ci, panel, k, Color(NIGHT, 0.95), LINE, 26)
 	var x := panel.position.x + 32 * k
-	var tw := w - 64 * k
 	var y := panel.position.y + 52 * k
 	ci.draw_string(font_b, Vector2(x, y), "! " + str(fall_card.cause), HORIZONTAL_ALIGNMENT_LEFT, tw, int(29 * k), Color("ff9a7a"))
-	if str(fall_card.get("advice", "")) != "":
+	if advice != "":
 		y += 48 * k
-		ci.draw_string(font_b, Vector2(x, y), "→ " + str(fall_card.advice), HORIZONTAL_ALIGNMENT_LEFT, tw, int(28 * k), CHALK)
+		ci.draw_multiline_string(font_b, Vector2(x, y), "→ " + advice, HORIZONTAL_ALIGNMENT_LEFT, tw, int(28 * k), -1, CHALK)
+		y += ah - 34 * k
 	if tip != "":
 		y += 44 * k
-		ci.draw_string(font, Vector2(x, y), "※ " + tip, HORIZONTAL_ALIGNMENT_LEFT, tw, int(25 * k), CREAM)
+		ci.draw_multiline_string(font, Vector2(x, y), "※ " + tip, HORIZONTAL_ALIGNMENT_LEFT, tw, int(25 * k), -1, CREAM)
 	ci.draw_string(font, Vector2(x, panel.end.y - 20 * k), "%d초 뒤 처음부터 다시 · 누르면 바로" % ceili(maxf(fall_left, 0.0)), HORIZONTAL_ALIGNMENT_RIGHT, tw, int(21 * k), Color(1, 1, 1, 0.65))

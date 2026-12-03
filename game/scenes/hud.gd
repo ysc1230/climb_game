@@ -63,17 +63,25 @@ func draw_top(ci: CanvasItem, size: Vector2, k: float, info: Dictionary) -> Dict
 		panel(ci, det_r, k, Color(GOLD, 0.9) if detail else PANEL, BORDER, 14)
 		ci.draw_string(font_b, Vector2(det_r.position.x, det_r.position.y + h * 0.5 + 11 * k), "i", HORIZONTAL_ALIGNMENT_CENTER, h, int(32 * k), NIGHT if detail else CREAM)
 	# 막혔을 때 도움 버튼(작업 3 §3.4): [힌트]·[시범 보기]. info.help = [{label, action, on}]
+	# 세로 화면(2026-12-04): 폭이 좁아 도움 버튼은 둘째 줄(왼쪽부터), 첫 줄 띠는 [i] 바로 옆부터
+	var tall := size.y > size.x
 	var help_out := []
 	var hx0 := det_r.end.x
+	var hy := m
+	if tall:
+		hx0 = m - 8 * k
+		hy = m + h + 8 * k
 	for b in info.get("help", []):
 		var fs := int(25 * k)
 		var hbw := font_b.get_string_size(str(b.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 38 * k
-		var r := Rect2(Vector2(hx0 + 8 * k, m), Vector2(hbw, h))
+		var r := Rect2(Vector2(hx0 + 8 * k, hy), Vector2(hbw, h))
 		var on: bool = b.get("on", false)
 		panel(ci, r, k, Color(GOLD, 0.9) if on else PANEL, BORDER, 14)
 		ci.draw_string(font_b, Vector2(r.position.x, r.position.y + h * 0.5 + 9 * k), str(b.label), HORIZONTAL_ALIGNMENT_CENTER, hbw, fs, NIGHT if on else CREAM)
 		help_out.append({"rect": r, "action": str(b.action)})
 		hx0 = r.end.x
+	if tall:
+		hx0 = det_r.end.x
 	# 한 줄 반투명 띠(이름 ~ 높이)
 	var strip := Rect2(Vector2(hx0 + 8 * k, m), Vector2(size.x - m - hx0 - 8 * k, h))
 	panel(ci, strip, k, Color(PANEL, 0.72), Color(BORDER, 0.35), 14)
@@ -89,12 +97,16 @@ func draw_top(ci: CanvasItem, size: Vector2, k: float, info: Dictionary) -> Dict
 	var pw := size.x * 0.45
 	var pr := Rect2(Vector2(size.x * 0.5 - pw * 0.5, cy - 7 * k), Vector2(pw, 14 * k))
 	pr.position.x = minf(pr.position.x, hx - 70 * k - pw)
+	if tall:  # 세로: 이름을 다 쓰고(띠의 50%까지) 남는 곳에 진행 바
+		var nw := minf(font_b.get_string_size(str(info.title), HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * k)).x, strip.size.x * 0.5)
+		pr.position.x = strip.position.x + 20 * k + nw + 30 * k
+		pr.size.x = maxf(hx - 50 * k - pr.position.x, 30 * k)
 	_progress(ci, pr, k, info.best_height / maxf(info.goal_height, 0.01), info.height / maxf(info.goal_height, 0.01), info.get("marks", {}))
 	# 왼쪽: 문제 이름(남는 폭에 맞춰 자름)
 	var tx := strip.position.x + 20 * k
 	ci.draw_string(font_b, Vector2(tx, cy + 10 * k), str(info.title), HORIZONTAL_ALIGNMENT_LEFT, maxf(40 * k, pr.position.x - tx - 24 * k), int(28 * k), CREAM)
 	if detail:
-		_status_row(ci, size, k, info, strip.end.y + 8 * k)
+		_status_row(ci, size, k, info, (hy if tall and not help_out.is_empty() else strip.position.y) + h + 8 * k)
 	return {"pause": pause_r, "detail": det_r, "help": help_out}
 
 
