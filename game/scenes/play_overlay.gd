@@ -220,7 +220,8 @@ func _draw_done(ci: CanvasItem, size: Vector2, k: float) -> void:
 	if has_list:  # 수업 뒤 일반 문제 V0부터(작업 3 §3.7, [내 문제 만들기]는 작업 6 뒤)
 		acts.append(["일반 문제 V0부터", "general_v0"])
 		w += 240.0
-	_button_row(ci, Rect2(Vector2(size.x * 0.5 - w * 0.5 * k, size.y * 0.5), Vector2(w, 64) * k), acts, k)
+	var pw := minf(w * k, size.x - 40 * k)  # 세로 화면에서 넘치지 않게(2026-12-04)
+	_button_row(ci, Rect2(Vector2(size.x * 0.5 - pw * 0.5, size.y * 0.5), Vector2(pw, 64 * k)), acts, k)
 
 
 ## 목표 홀드 반짝임의 밝기(0~1). 약 1.4Hz로 계속 출렁인다.
@@ -245,7 +246,7 @@ func _draw_tutorial(ci: CanvasItem, size: Vector2, k: float) -> void:
 		_help_seen = 0
 	var step := tutorial.current()
 	var a := 0.35 if dim_band else 1.0
-	var w := minf(size.x * 0.52, 860 * k)
+	var w := minf(size.x * (0.92 if size.y > size.x else 0.52), 860 * k)  # 세로 화면: 아래 패드 밑이라 넓게
 	var h := 94.0 * k
 	var card := Rect2(Vector2(size.x * 0.5 - w * 0.5, size.y - h - 12 * k), Vector2(w, h))
 	_box(ci, card, k, Color(NIGHT, 0.9 * a), Color(LINE, LINE.a * a), 24)

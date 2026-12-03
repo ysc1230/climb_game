@@ -34,6 +34,9 @@ var font: Font      # 본문(400)
 var font_m: Font    # 탭·알약(600)
 var font_b: Font    # 제목·이름·주 버튼(750)
 var k := 1.0
+var tall := false   # 세로 화면(2026-12-04 사용자 "세로버전으로"): 탭을 둘째 줄로, 칸을 위아래로
+var top := 0.0      # 세로 화면에서 탭 줄만큼 내용을 아래로 미는 값(px)
+var _shift_from := 0  # 이 번호부터의 버튼은 내용 버튼: 그린 뒤 top만큼 내린다
 var tab := "general"
 var grade := ""
 var course_id := ""   # 비어 있지 않으면 기술 탭에서 그 과정 화면
@@ -295,7 +298,7 @@ func _do(action: String, arg: String) -> void:
 func _draw() -> void:
 	_buttons = []
 	var size := get_viewport_rect().size
-	k = maxf(minf(size.x / 1600.0, size.y / 900.0), 0.25)
+	k = maxf(minf(minf(size.x, size.y) / 900.0, maxf(size.x, size.y) / 1600.0), 0.25)  # 세로·가로 같은 글자 크기
 	draw_rect(Rect2(Vector2.ZERO, size), BG)
 	_draw_key_art(size)
 	# 게임 버전(오른쪽 아래, 작고 흐리게 — 2026-11-19 사용자: 시작 화면 모서리에 버전). 밝은 바위 위라 테두리를 두른다
@@ -304,21 +307,30 @@ func _draw() -> void:
 	draw_string(font_m, vp, AppVersion.text(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20 * k, int(16 * k), Color(CHALK, 0.7))
 	if game == null:
 		return
+	tall = size.y > size.x
+	top = 76.0 * k if tall else 0.0
 	_draw_tabs(size)
+	# 내용은 가로 배치 좌표 그대로 그리고 세로 화면에서는 탭 줄 아래로 통째로 내린다
+	_shift_from = _buttons.size()
+	draw_set_transform(Vector2(0, top))
+	var cs := size - Vector2(0, top)
 	if tab == "general":
-		_draw_general(size)
+		_draw_general(cs)
 	elif tab == "settings":
-		_draw_settings(size)
+		_draw_settings(cs)
 	elif tab == "make":
-		_draw_make(size)
+		_draw_make(cs)
 	elif course_id != "":
-		_draw_course(size)
+		_draw_course(cs)
 	else:
-		_draw_views(size)
+		_draw_views(cs)
 		if tech_view == "dict":
-			_draw_dict(size)
+			_draw_dict(cs)
 		else:
-			_draw_courses(size)
+			_draw_courses(cs)
+	draw_set_transform(Vector2.ZERO)
+	for i in range(_shift_from, _buttons.size()):
+		_buttons[i].rect = (_buttons[i].rect as Rect2).grow_individual(0, -top, 0, top)
 	if not choosing_level and _look_ok:
 		_button(Rect2(Vector2(size.x - MARGIN * k - 400 * k, 32 * k), Vector2(170, 52) * k), "캐릭터", "look_open", "", 21)
 	var lv: String = game.progress.level
@@ -361,16 +373,24 @@ func _draw_level_choice(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.04, 0.06, 0.74))
 	var cur: String = game.progress.level
 	var title := "난이도를 골라 주세요" if cur == "" else "난이도 바꾸기"
-	draw_string(font_b, Vector2(0, size.y * 0.5 - 250 * k), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(44 * k), CHALK)
-	draw_string(font, Vector2(0, size.y * 0.5 - 200 * k), "오른쪽 위 [난이도]에서 바꿔요", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * k), DIM)
+	var ty := size.y * 0.5 - (500 * k if tall else 250 * k)
+	draw_string(font_b, Vector2(0, ty), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(44 * k), CHALK)
+	draw_string(font, Vector2(0, ty + 50 * k), "오른쪽 위 [난이도]에서 바꿔요", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * k), DIM)
 	var cw := 420.0 * k
 	var ch := 300.0 * k
 	var gap := 40.0 * k
 	var lvs := ["beginner", "intermediate", "advanced"]
 	cw = minf(cw, (size.x - 80 * k - gap * (lvs.size() - 1)) / lvs.size())
 	var x := size.x * 0.5 - (cw * lvs.size() + gap * (lvs.size() - 1)) * 0.5
+	var y0 := size.y * 0.5 - 150 * k
+	if tall:  # 세로: 카드를 위아래로
+		cw = minf(620.0 * k, size.x - 120 * k)
+		ch = 250.0 * k
+		gap = 24.0 * k
+		x = size.x * 0.5 - cw * 0.5
+		y0 = size.y * 0.5 - 1.5 * ch - gap + 40 * k
 	for lv in lvs:
-		var r := Rect2(Vector2(x, size.y * 0.5 - 150 * k), Vector2(cw, ch))
+		var r := Rect2(Vector2(x, y0), Vector2(cw, ch))
 		var on: bool = lv == cur
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(NIGHT, 0.94)
@@ -387,9 +407,12 @@ func _draw_level_choice(size: Vector2) -> void:
 			draw_string(font, Vector2(r.position.x, y), line, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(24 * k), Color.WHITE if line != info.desc[-1] else DIM)
 			y += 38 * k
 		_buttons.append({"rect": r, "action": "level", "arg": lv})
-		x += cw + gap
+		if tall:
+			y0 += ch + gap
+		else:
+			x += cw + gap
 	if cur != "":
-		var br := Rect2(Vector2(size.x * 0.5 - 100 * k, size.y * 0.5 + 180 * k), Vector2(200, 56) * k)
+		var br := Rect2(Vector2(size.x * 0.5 - 100 * k, (y0 + 10 * k) if tall else size.y * 0.5 + 180 * k), Vector2(200, 56) * k)
 		_button(br, "닫기", "level_close", "", 22)
 
 
@@ -402,6 +425,9 @@ func _draw_tabs(_size: Vector2) -> void:
 	var x := row.position.x
 	draw_string(font_b, Vector2(x, _baseline(row, 30, font_b)), APP_NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * k), CHALK)
 	x += font_b.get_string_size(APP_NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * k)).x + 60 * k
+	if tall:  # 세로: 탭은 앱 이름·[캐릭터]·[난이도] 아래 줄
+		row.position.y += top
+		x = MARGIN * k + 4 * k
 	for t in TABS:
 		var on: bool = tab == t[0]
 		var f: Font = font_b if on else font_m
@@ -619,16 +645,18 @@ func _draw_courses(size: Vector2) -> void:
 	var basic := all.filter(func(c): return c.get("group", "basic") != "technique")
 	var tech := all.filter(func(c): return c.get("group", "basic") == "technique")
 	var ch := 190.0 * k
-	var cw := (size.x - 120 * k - 3 * 20 * k) / 4
+	var bc := 2 if tall else 4  # 세로: 2칸씩
+	var cw := (size.x - 120 * k - (bc - 1) * 20 * k) / bc
 	for i in basic.size():
-		_draw_course_card(Rect2(Vector2(60 * k + i * (cw + 20 * k), 184 * k), Vector2(cw, ch)), basic[i], i + 1)
+		_draw_course_card(Rect2(Vector2(60 * k + (i % bc) * (cw + 20 * k), 184 * k + (i / bc) * (ch + 20 * k)), Vector2(cw, ch)), basic[i], i + 1)
 	if tech.is_empty():
 		return
-	var y := 184 * k + ch + 50 * k
+	var y := 184 * k + ceili(basic.size() / float(bc)) * (ch + 20 * k) + 30 * k
 	draw_string(font, Vector2(60 * k, y - 14 * k), "기술 수업 · 기술 없이 한 번, 기술로 한 번", HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k), CREAM)
-	var tw := (size.x - 120 * k - (tech.size() - 1) * 14 * k) / tech.size()
+	var tc := 3 if tall else tech.size()
+	var tw := (size.x - 120 * k - (tc - 1) * 14 * k) / tc
 	for i in tech.size():
-		_draw_course_card(Rect2(Vector2(60 * k + i * (tw + 14 * k), y), Vector2(tw, ch)), tech[i])
+		_draw_course_card(Rect2(Vector2(60 * k + (i % tc) * (tw + 14 * k), y + (i / tc) * (ch + 14 * k)), Vector2(tw, ch)), tech[i])
 
 
 ## 기술 사전(2026-11-28 사용자 "좌우측으로 분할하여 좌측에는 상하단으로 … 상단에는 기술 목록들, 하단에는 사전 항목들 우측에는
@@ -649,8 +677,9 @@ func _dict_img(name: String) -> Texture2D:
 func _draw_dict(size: Vector2) -> void:
 	var sel := tech_id if tech_id != "" else str(DICT_TECHS[0])
 	var x0 := 60.0 * k
-	var lw := minf(560.0 * k, (size.x - 120 * k) * 0.36)
-	var bw := (lw - 12 * k) / 2
+	var lw := size.x - 120 * k if tall else minf(560.0 * k, (size.x - 120 * k) * 0.36)
+	var cols := 4 if tall else 2  # 세로: 목록은 위에 넓게, 설명은 아래
+	var bw := (lw - (cols - 1) * 12 * k) / cols
 	var bh := 50.0 * k
 	var y := 196.0 * k
 	for part in [["기술", DICT_TECHS.map(func(id): return [str(id), str(_techs[id].name_ko)])],
@@ -659,10 +688,12 @@ func _draw_dict(size: Vector2) -> void:
 		y += 36 * k
 		var items: Array = part[1]
 		for i in items.size():
-			var r := Rect2(Vector2(x0 + (i % 2) * (bw + 12 * k), y + (i / 2) * (bh + 10 * k)), Vector2(bw, bh))
+			var r := Rect2(Vector2(x0 + (i % cols) * (bw + 12 * k), y + (i / cols) * (bh + 10 * k)), Vector2(bw, bh))
 			_button(r, items[i][1], "tech", items[i][0], 22, items[i][0] == sel)
-		y += ceili(items.size() / 2.0) * (bh + 10 * k) + 18 * k
+		y += ceili(items.size() / float(cols)) * (bh + 10 * k) + 18 * k
 	var pr := Rect2(Vector2(x0 + lw + 28 * k, 184 * k), Vector2(size.x - 60 * k - (x0 + lw + 28 * k), size.y - 184 * k - 40 * k))
+	if tall:
+		pr = Rect2(Vector2(x0, y), Vector2(lw, size.y - y - 40 * k))
 	_card(pr)
 	if sel.begins_with("hold:"):
 		_draw_hold_entry(pr, sel.substr(5))
@@ -872,6 +903,9 @@ func _draw_make(size: Vector2) -> void:
 		x += 186 * k
 	_button(Rect2(Vector2(x, y), Vector2(190, 56) * k), "코드로 열기", "input_open", "code", 22)
 	x += 206 * k
+	if tall:  # 세로: 별명은 다음 줄
+		x = 80.0 * k
+		y += 70 * k
 	var nick: String = game.progress.nickname if game.progress.nickname != "" else "(처음 올릴 때 정해요)"
 	_text(Vector2(x + 10 * k, y + 36 * k), "별명: " + nick, 19, DIM)
 	_button(Rect2(Vector2(size.x - 250 * k, y), Vector2(170, 56) * k), "별명 바꾸기", "input_open", "nick", 20)
@@ -891,11 +925,12 @@ func _draw_make(size: Vector2) -> void:
 	var mine := MyRoutes.list()
 	if mine.is_empty():
 		_text(Vector2(x, y + 40 * k), "아직 만든 문제가 없어요.", 21, DIM)
-	var cw := 440.0 * k
+	var cols := 2 if tall else 3
+	var cw := (size.x - 2 * x - 20 * k) / 2 if tall else 440.0 * k
 	var ch := 170.0 * k
 	for i in mini(mine.size(), 6):
 		var m: Dictionary = mine[i]
-		var r := Rect2(Vector2(x + (i % 3) * (cw + 20 * k), y + int(i / 3) * (ch + 20 * k)), Vector2(cw, ch))
+		var r := Rect2(Vector2(x + (i % cols) * (cw + 20 * k), y + int(i / cols) * (ch + 20 * k)), Vector2(cw, ch))
 		_card(r)
 		var nm: String = m.name if m.name != "" else "(이름 없음)"
 		_text(r.position + Vector2(16, 40) * k, nm, 24, Color.WHITE)
@@ -912,6 +947,7 @@ func _draw_make(size: Vector2) -> void:
 	if mine_delete != "":
 		var box := Rect2(Vector2(size.x * 0.5 - 300 * k, size.y * 0.5 - 110 * k), Vector2(600, 220) * k)
 		_buttons = []
+		_shift_from = 0
 		_panel(box)
 		_text(box.position + Vector2(30, 60) * k, "지울까요? 되돌릴 수 없어요.", 24, Color.WHITE)
 		_button(Rect2(box.position + Vector2(30, 130) * k, Vector2(250, 60) * k), "지우기", "mine_delete_yes", mine_delete, 24, true)
@@ -928,6 +964,9 @@ func _draw_browse(size: Vector2, at: Vector2) -> void:
 		_button(Rect2(Vector2(x, y), Vector2(150, 48) * k), s[1], "browse_sort", s[0], 19, browse_sort == s[0])
 		x += 160 * k
 	x += 20 * k
+	if tall:  # 세로: 등급 거르기는 다음 줄
+		x = at.x
+		y += 58 * k
 	for g in ["", "V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7"]:
 		_button(Rect2(Vector2(x, y), Vector2(66, 48) * k), "전체" if g == "" else g, "browse_grade", g, 17, browse_grade == g)
 		x += 72 * k
@@ -938,9 +977,9 @@ func _draw_browse(size: Vector2, at: Vector2) -> void:
 	if browse_rows.is_empty():
 		_text(Vector2(at.x, y + 40 * k), make_msg if make_msg != "" else "아직 공개된 문제가 없어요.", 21, DIM)
 		return
-	var cw := 470.0 * k
+	var cw := maxf(470.0 * k, size.x - 2 * at.x) if tall else 470.0 * k
 	var ch := 150.0 * k
-	var cols := 3
+	var cols := 1 if tall else 3
 	var shown := mini(browse_rows.size(), 6)
 	for i in shown:
 		var row: Dictionary = browse_rows[i]
@@ -963,7 +1002,7 @@ func _draw_input(size: Vector2) -> void:
 	var box := Rect2(Vector2(size.x * 0.5 - 340 * k, 240 * k), Vector2(680, 250) * k)
 	_panel(box)
 	_text(box.position + Vector2(30, 50) * k, "공유 코드 6글자를 넣으세요" if input_mode == "code" else "별명(최대 12자)", 22, Color.WHITE)
-	_input_edit.position = box.position + Vector2(30, 80) * k
+	_input_edit.position = box.position + Vector2(30, 80) * k + Vector2(0, top)
 	_input_edit.size = Vector2(620, 60) * k
 	_button(Rect2(box.position + Vector2(30, 170) * k, Vector2(290, 56) * k), "열기" if input_mode == "code" else "바꾸기", "input_go", "", 22, true)
 	_button(Rect2(box.position + Vector2(360, 170) * k, Vector2(290, 56) * k), "그만두기", "input_close", "", 22)
@@ -1185,34 +1224,46 @@ const DISPLAY_ROWS := [
 
 
 func _draw_settings(size: Vector2) -> void:
-	var x := 100.0 * k
+	var x := 60.0 * k if tall else 100.0 * k
 	var y := 140.0 * k
 	draw_string(font_b, Vector2(x, y), "화면 표시", HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * k), CHALK)
 	y += 20 * k
 	var w := size.x * 0.5 - 130 * k  # 왼쪽 칸(오른쪽 칸은 몸 옮기기)
+	var step := 108.0 * k
+	if tall:  # 세로: 한 칸으로 위에서 아래로
+		w = size.x - 120 * k
+		step = 92.0 * k
 	for row in DISPLAY_ROWS:
 		var on: bool = game.progress.display_on(row[0])
 		var dim: bool = row[0] == "balance_hint" and not game.progress.display_on("balance")
 		draw_string(font, Vector2(x, y + 36 * k), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(25 * k), DIM if dim else Color.WHITE)
 		draw_multiline_string(font, Vector2(x, y + 62 * k), row[2], HORIZONTAL_ALIGNMENT_LEFT, w - 170 * k, int(17 * k), 3, DIM)
 		_button(Rect2(Vector2(x + w - 140 * k, y + 14 * k), Vector2(140, 52) * k), "켜짐" if on else "꺼짐", "display", row[0], 22, on)
-		y += 108 * k
+		y += step
+	if tall:
+		y = _draw_pad_setting(Vector2(x, y + 4 * k), w)
+		y = _draw_sound_settings(Vector2(x, y + 50 * k), w)
+		_draw_control_settings(Vector2(x, y + 36 * k), w)
+		return
 	var y2 := _draw_sound_settings(Vector2(size.x * 0.5 + 40 * k, 150 * k), size.x * 0.5 - 140 * k)
 	_draw_control_settings(Vector2(size.x * 0.5 + 40 * k, y2 + 40 * k), size.x * 0.5 - 140 * k)
 	_draw_pad_setting(Vector2(x, y + 4 * k), w)
 
 
-## 손발 패드 크기·위치 1~5를 한 줄에(2026-12-03, PlayTest.pad_diameter·pad_x; 위치는 클수록 안쪽). 반환: 줄 아래 y.
+## 손발 패드 크기·좌우·높이 1~5(2026-12-03 크기·위치, 2026-12-04 높이; PlayTest.pad_diameter·pad_x·pad_ys).
+## 좌우는 클수록 안쪽, 높이는 클수록 위. 제목 줄 아래 한 줄에 셋. 반환: 줄 아래 y.
 func _draw_pad_setting(at: Vector2, w: float) -> float:
 	draw_string(font_b, Vector2(at.x, at.y + 40 * k), "손발 패드", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k), CHALK)
-	var bx := at.x + w - 460 * k
-	for item in [["pad_size", "크기"], ["pad_inset", "위치"]]:
+	at.y += 54 * k
+	var bx := at.x
+	var gap := minf(240.0 * k, w / 3.0)
+	for item in [["pad_size", "크기"], ["pad_inset", "좌우"], ["pad_rise", "높이"]]:
 		var v := int(game.progress.control_get(item[0]))
 		draw_string(font, Vector2(bx, at.y + 40 * k), item[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k), DIM)
 		_button(Rect2(Vector2(bx + 52 * k, at.y + 4 * k), Vector2(52, 52) * k), "−", "control", "%s=%d" % [item[0], v - 1], 26)
 		draw_string(font, Vector2(bx + 104 * k, at.y + 40 * k), str(v), HORIZONTAL_ALIGNMENT_CENTER, 50 * k, int(24 * k), CREAM)
 		_button(Rect2(Vector2(bx + 154 * k, at.y + 4 * k), Vector2(52, 52) * k), "+", "control", "%s=%d" % [item[0], v + 1], 26)
-		bx += 240 * k
+		bx += gap
 	return at.y + 62 * k
 
 
@@ -1425,9 +1476,9 @@ func _draw_look(size: Vector2) -> void:
 	_buttons = []
 	draw_rect(Rect2(Vector2.ZERO, size), BG)
 	draw_string(font, Vector2(0, 70 * k), "캐릭터", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(40 * k), CREAM)
-	var pvh := size.y - 160 * k
+	var pvh := size.y * 0.5 if tall else size.y - 160 * k
 	var pvw := pvh * 560.0 / 760.0
-	var pr := Rect2(Vector2(size.x * 0.30 - pvw * 0.5, 100 * k), Vector2(pvw, pvh))
+	var pr := Rect2(Vector2(size.x * (0.5 if tall else 0.30) - pvw * 0.5, 100 * k), Vector2(pvw, pvh))
 	draw_rect(pr, Color(1, 1, 1, 0.05))
 	_pv_rect = pr
 	if _pv != null:
@@ -1436,6 +1487,9 @@ func _draw_look(size: Vector2) -> void:
 	var x := size.x * 0.52
 	var y := 130 * k
 	var rw := 560.0 * k
+	if tall:  # 세로: 미리보기 아래에 고르기 줄
+		x = size.x * 0.5 - (150 * k + rw) * 0.5
+		y = pr.end.y + 60 * k
 	for row in LOOK_ROWS:
 		var sid: String = row[0]
 		var count: int = _asm.bodies().size() if sid == "body" else _asm.parts_for(sid, str(look.get("body", ""))).size()

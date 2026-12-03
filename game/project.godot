@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Climb Overhang"
-config/version="0.77-overhang"
+config/version="0.78-overhang"
 config/icon="res://art/icon/icon_overhang_512.png"
 run/main_scene="res://scenes/home.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
@@ -15,9 +15,9 @@ Game="*res://scripts/meta/game.gd"
 
 [display]
 
-window/size/viewport_width=1600
-window/size/viewport_height=900
-window/handheld/orientation=0
+window/size/viewport_width=900
+window/size/viewport_height=1600
+window/handheld/orientation=1
 window/stretch/mode="disabled"
 
 [input_devices]

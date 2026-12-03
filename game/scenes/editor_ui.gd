@@ -42,6 +42,12 @@ var font_m: Font    # 버튼(600)
 var font_b: Font    # 제목·이름표(750)
 var _boxes := {}    # 둥근 판 모양 캐시
 var k := 1.0
+## 세로 화면(2026-12-04 사용자 "세로버전으로"): 위 줄 두 줄, 오른쪽 판은 아래 판으로. bar_h 위 띠 높이, ptop 판 내용 시작 y, px 판 내용 x.
+var tall := false
+var bar_h := 72.0
+var ptop := 84.0
+var px := 0.0
+const PANEL_H := 560.0
 var draft: RouteDraft
 var tool := "edit"
 var start_limb: StringName = &"LH"
@@ -123,7 +129,11 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var size := get_viewport_rect().size
-	k = maxf(minf(size.x / 1600.0, size.y / 720.0), 0.3)
+	k = maxf(minf(minf(size.x, size.y) / 720.0, maxf(size.x, size.y) / 1600.0), 0.3)
+	tall = size.y > size.x
+	bar_h = (144.0 if tall else 72.0) * k
+	ptop = size.y - 46 * k - PANEL_H * k if tall else 84.0 * k
+	px = 172.0 * k if tall else size.x - 370 * k
 	_name_edit.position = Vector2(150, 10) * k
 	_name_edit.size = Vector2(300, 52) * k
 	UiFont.style_line_edit(_name_edit, k, 22, 52 * k)
@@ -183,13 +193,16 @@ func _process(delta: float) -> void:
 
 func _wall_rect() -> Rect2:
 	var size := get_viewport_rect().size
+	if tall:
+		return Rect2(Vector2(206 * k, bar_h + 2 * k), Vector2(size.x - 216 * k, ptop - 16 * k - bar_h))
 	return Rect2(Vector2(206 * k, 74 * k), Vector2(size.x - 586 * k, size.y - 74 * k - 46 * k))
 
 
 ## 왼쪽 높이 스크롤바(도구 판 오른쪽).
 func _scroll_rect() -> Rect2:
 	var size := get_viewport_rect().size
-	return Rect2(Vector2(144 * k, 90 * k), Vector2(58 * k, size.y - 90 * k - 64 * k))
+	var bottom := ptop - 30 * k if tall else size.y - 64 * k
+	return Rect2(Vector2(144 * k, bar_h + 18 * k), Vector2(58 * k, bottom - bar_h - 18 * k))
 
 
 ## 오른쪽 아래 조절 원 [가운데, 반지름]. 편집: 고른 홀드 방향(판 오른쪽 아래, 작게), 벽 각도: 고른 높이부터의 기울기.
@@ -890,7 +903,8 @@ func _check_items() -> Array:
 
 func _draw_check(size: Vector2) -> void:
 	_buttons = []
-	var box := Rect2(Vector2(size.x * 0.5 - 520 * k, size.y * 0.5 - 300 * k), Vector2(1040, 600) * k)
+	var bw := minf(1040 * k, size.x - 30 * k)
+	var box := Rect2(Vector2(size.x * 0.5 - bw * 0.5, size.y * 0.5 - 300 * k), Vector2(bw, 600 * k))
 	_panel(box)
 	var x := box.position.x + 30 * k
 	var y := box.position.y + 52 * k
@@ -903,7 +917,7 @@ func _draw_check(size: Vector2) -> void:
 		var c: Dictionary = _checks[i]
 		var col := RED if c.level == "block" else (WARN if c.level == "warn" else GOOD)
 		draw_circle(Vector2(x + 10 * k, y + 22 * k), 9 * k, col)
-		_wrap(Vector2(x + 32 * k, y + 28 * k), c.text, 820 * k, 18, CHALK)
+		_wrap(Vector2(x + 32 * k, y + 28 * k), c.text, bw - 220 * k, 18, CHALK)
 		var target: String = c.hold if c.hold != "" else (str(c.y) if float(c.get("y", -1.0)) >= 0.0 else "")
 		if target != "":
 			_button(Rect2(Vector2(box.end.x - 140 * k, y + 4 * k), Vector2(110, 46) * k), "보기", "goto", target, 20)
@@ -915,7 +929,7 @@ func _draw_check(size: Vector2) -> void:
 
 func _draw_share(size: Vector2) -> void:
 	_buttons = []
-	var box := Rect2(Vector2(size.x * 0.5 - 380 * k, size.y * 0.5 - 200 * k), Vector2(760, 400) * k)
+	var box := Rect2(Vector2(size.x * 0.5 - minf(380 * k, size.x * 0.5 - 15 * k), size.y * 0.5 - 200 * k), Vector2(minf(760 * k, size.x - 30 * k), 400 * k))
 	_panel(box)
 	var x := box.position.x + 30 * k
 	var y := box.position.y + 56 * k
@@ -948,10 +962,11 @@ func _draw() -> void:
 	var size := get_viewport_rect().size
 	if view == null:
 		return
+	view.v_shift_px = (size.y * 0.5 - _wall_rect().get_center().y) if tall else 0.0  # 세로: 벽 보는 칸 가운데에 벽이 오게
 	_draw_wall_overlay(size)
 	# 위 줄
-	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, 72 * k)), Color(NIGHT, 0.86))
-	draw_line(Vector2(0, 72 * k), Vector2(size.x, 72 * k), HAIR, 1.5 * k)
+	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, bar_h)), Color(NIGHT, 0.86))
+	draw_line(Vector2(0, bar_h), Vector2(size.x, bar_h), HAIR, 1.5 * k)
 	_button(Rect2(Vector2(10, 10) * k, Vector2(130, 52) * k), "나가기", "exit", "")
 	var gx := 470 * k
 	_button(Rect2(Vector2(gx, 10 * k), Vector2(48, 52) * k), "◀", "grade", "-1")
@@ -959,9 +974,10 @@ func _draw() -> void:
 	_button(Rect2(Vector2(gx + 158 * k, 10 * k), Vector2(48, 52) * k), "▶", "grade", "1")
 	_button(Rect2(Vector2(gx + 226 * k, 10 * k), Vector2(140, 52) * k), "만드는 법", "tut", "", 20, false)
 	var x := size.x - 10 * k
+	var by := bar_h - 62 * k  # 세로: 둘째 줄
 	for b in [["저장", "save", 120], ["봇으로 확인", "bot", 150], ["올라 보기", "climb", 140], ["되돌리기", "undo", 120]]:
 		x -= b[2] * k
-		_button(Rect2(Vector2(x, 10 * k), Vector2(b[2], 52) * k), b[0], b[1], "", 22, b[1] == "climb" and _problems.is_empty())
+		_button(Rect2(Vector2(x, by), Vector2(b[2], 52) * k), b[0], b[1], "", 22, b[1] == "climb" and _problems.is_empty())
 		x -= 10 * k
 	_draw_tools(size)
 	_draw_panel(size)
@@ -983,7 +999,7 @@ func _draw() -> void:
 		_draw_check(size)
 	if message != "":
 		var tw := font_b.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k)).x + 56 * k
-		var my := _tut_rect.end.y + 10 * k if tut != null else 90 * k
+		var my := _tut_rect.end.y + 10 * k if tut != null else bar_h + 18 * k
 		var r := Rect2(Vector2(size.x * 0.5 - tw * 0.5, my), Vector2(tw, 54 * k))
 		draw_style_box(_box(Color(NIGHT, 0.94), r.size.y * 0.5, Color(CHALK, 0.24), 1.5), r)
 		draw_string(font_b, Vector2(r.position.x, _baseline(r, 22, font_b)), message, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(22 * k), CHALK)
@@ -1141,8 +1157,8 @@ func _draw_scrollbar() -> void:
 
 
 func _draw_tools(size: Vector2) -> void:
-	draw_style_box(_box(Color(NIGHT, 0.8), 18 * k, HAIR, 1.5), Rect2(Vector2(4 * k, 80 * k), Vector2(136 * k, size.y - 132 * k)))
-	var y := 84 * k
+	draw_style_box(_box(Color(NIGHT, 0.8), 18 * k, HAIR, 1.5), Rect2(Vector2(4 * k, bar_h + 8 * k), Vector2(136 * k, size.y - bar_h - 60 * k)))
+	var y := bar_h + 12 * k
 	for t in TOOLS:
 		_button(Rect2(Vector2(10 * k, y), Vector2(120, 52) * k), t[1], "tool", t[0], 20, tool == t[0])
 		y += 60 * k
@@ -1155,14 +1171,17 @@ func _draw_tools(size: Vector2) -> void:
 
 
 func _draw_panel(size: Vector2) -> void:
-	var x := size.x - 370 * k
+	var x := px
 	var w := 360 * k
-	draw_style_box(_box(Color(NIGHT, 0.8), 18 * k, HAIR, 1.5), Rect2(Vector2(x - 12 * k, 80 * k), Vector2(378 * k, size.y - 132 * k)))
+	if tall:  # 세로: 화면 아래 판(오른쪽 빈 곳에 조절 원)
+		draw_style_box(_box(Color(NIGHT, 0.8), 18 * k, HAIR, 1.5), Rect2(Vector2(x - 26 * k, ptop - 4 * k), Vector2(size.x - x + 20 * k, size.y - 52 * k - ptop + 4 * k)))
+	else:
+		draw_style_box(_box(Color(NIGHT, 0.8), 18 * k, HAIR, 1.5), Rect2(Vector2(x - 12 * k, 80 * k), Vector2(378 * k, size.y - 132 * k)))
 	if tool == "wall":
 		_draw_wall_panel(size, x, w)
 		return
 	# 1) 홀드 종류 2) 쓰임(손으로·발로·탑으로): 종류가 먼저, 그 종류가 못 쓰는 쓰임은 흐리게
-	var y := 84 * k
+	var y := ptop
 	_text(Vector2(x, y + 16 * k), "홀드 종류", 16, DIM)
 	y += 24 * k
 	var cw := (w - 20 * k) / 3.0
@@ -1291,7 +1310,7 @@ func _draw_volume_panel(_size: Vector2, x: float, w: float, y: float, cw: float)
 
 ## 벽 각도 도구의 오른쪽 판: 설명, 고른 높이, 아래에 조절 원과 버튼(끄는 동안 3D 벽이 바로 접힌다).
 func _draw_wall_panel(size: Vector2, x: float, w: float) -> void:
-	var y := 84 * k
+	var y := ptop
 	var dl := _dial()
 	var c: Vector2 = dl[0]
 	var r: float = dl[1]
@@ -1497,7 +1516,7 @@ func _draw_tutorial() -> void:
 	var help := tut.help_text()
 	var th := font_b.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, tw, int(21 * k)).y
 	var hh := font.get_multiline_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, tw, int(18 * k)).y + 8 * k if help != "" else 0.0
-	var r := Rect2(Vector2(wr.get_center().x - w * 0.5, 84 * k), Vector2(w, maxf(th + hh + 28 * k, 64 * k)))
+	var r := Rect2(Vector2(wr.get_center().x - w * 0.5, bar_h + 12 * k), Vector2(w, maxf(th + hh + 28 * k, 64 * k)))
 	_tut_rect = r
 	draw_style_box(_box(Color(NIGHT, 0.95), 18 * k, Color(SHOE, 0.55), 2.0), r)
 	var chip := Rect2(r.position + Vector2(14, 14) * k, Vector2(64, 36) * k)

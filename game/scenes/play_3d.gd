@@ -1458,8 +1458,8 @@ func _update_camera() -> void:
 	var size := get_viewport().get_visible_rect().size
 	if size.y <= 0:
 		return
-	# 높이 3.8m를 기본으로, 중앙 56% 폭에 3.4m가 들어가지 않으면 시야를 넓힌다(docs/05 고정 플레이 창).
-	var visible_h := maxf(PLAY_H, PLAY_W * size.y / maxf(size.x * 0.56, 1.0))
+	# 높이 3.8m를 기본으로, 중앙 56%(세로 화면 74%) 폭에 3.4m가 들어가지 않으면 시야를 넓힌다(docs/05 고정 플레이 창).
+	var visible_h := maxf(PLAY_H, PLAY_W * size.y / maxf(size.x * logic.play_frac(size), 1.0))
 	var dist := (visible_h * 0.5) / tan(deg_to_rad(camera.fov * 0.5))
 	# 기운 벽: 벽 면의 지금 높이를 보되, 카메라는 기운 각의 1/4만 아래에서 올려다본다(벽 법선 쪽에 서면 매트 밑으로 들어감).
 	# 매트 위 CAM_MIN_Y 아래로는 내려가지 않는다. 수직 벽은 이전과 같다.
