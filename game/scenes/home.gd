@@ -285,6 +285,9 @@ func _do(action: String, arg: String) -> void:
 		"control":
 			var kv := arg.split("=")
 			game.get_flow().set_control(kv[0], (kv[1] == "1") if kv[0] == "tilt_with_drag" else (kv[1] if kv[0] == "body" else float(kv[1])))
+		"pad_setup":
+			game.start_pad_setup()
+			return
 		"skip":
 			game.skip_basic()
 			_set_tab("general")
@@ -1250,14 +1253,15 @@ func _draw_settings(size: Vector2) -> void:
 	_draw_pad_setting(Vector2(x, y + 4 * k), w)
 
 
-## 손발 패드 크기·좌우·높이 1~5(2026-12-03 크기·위치, 2026-12-04 높이; PlayTest.pad_diameter·pad_x·pad_ys).
-## 좌우는 클수록 안쪽, 높이는 클수록 위. 제목 줄 아래 한 줄에 셋. 반환: 줄 아래 y.
+## 손발 패드: 크기 1~5(PlayTest.pad_diameter)와 [패드 자리 맞추기](오르기 화면에서 패드를 끌어 옮김, 2026-12-04 사용자
+## "수치로 변경하는게 아니라 … 사람이 직접 이동해서 설정"). 반환: 줄 아래 y.
 func _draw_pad_setting(at: Vector2, w: float) -> float:
 	draw_string(font_b, Vector2(at.x, at.y + 40 * k), "손발 패드", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k), CHALK)
 	at.y += 54 * k
 	var bx := at.x
 	var gap := minf(240.0 * k, w / 3.0)
-	for item in [["pad_size", "크기"], ["pad_inset", "좌우"], ["pad_rise", "높이"]]:
+	_button(Rect2(Vector2(at.x + gap, at.y + 4 * k), Vector2(w - gap, 52 * k)), "패드 자리 맞추기", "pad_setup", "", 22, true)
+	for item in [["pad_size", "크기"]]:
 		var v := int(game.progress.control_get(item[0]))
 		draw_string(font, Vector2(bx, at.y + 40 * k), item[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k), DIM)
 		_button(Rect2(Vector2(bx + 52 * k, at.y + 4 * k), Vector2(52, 52) * k), "−", "control", "%s=%d" % [item[0], v - 1], 26)

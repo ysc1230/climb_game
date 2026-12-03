@@ -55,6 +55,15 @@ func get_flow() -> PlayFlow:
 	return _flow
 
 
+## 패드 자리 맞추기(설정, 2026-12-04): 첫 문제를 오르기 화면 그대로 열고 패드만 끌어 옮긴다(PlayTest.pad_setup).
+var pad_setup := false
+func start_pad_setup() -> void:
+	pad_setup = true
+	var gs: Array[String] = index.grades()
+	var routes: Array = index.general(gs[0]) if not gs.is_empty() else []
+	play(routes[0].route_id if not routes.is_empty() else "")
+
+
 ## 문제를 연다(play_3d 장면).
 func play(route_id: String) -> void:
 	current_route_id = route_id

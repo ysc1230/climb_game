@@ -154,6 +154,9 @@ func _ready() -> void:
 	if game != null:
 		_setup_tilt(game.progress)
 	_new_attempt()
+	if game != null and game.pad_setup:
+		pad_setup = true  # 패드 맞추기: 루트 읽기 없이 바로
+		return
 	_start_preview(true)
 
 
@@ -442,38 +445,138 @@ static func pad_diameter(k: float, pad_size: int) -> float:
 
 
 ## 벽 3.4m가 들어갈 화면 폭 비율: 가로는 양옆 패드를 뺀 56%, 세로는 패드가 작고 아래에 있어 74%(2026-12-04).
+## 네 패드 사이의 네모 공간: 여기서 끌면 몸통(골반 목표)을 그 방향으로 옮긴다(docs/03 v0.9). 패드를 옮겨도 그 사이.
+func _set_body_area(c: Dictionary, r: float) -> void:
+	var x0: float = maxf(c[&"LH"].x, c[&"LF"].x) + r + 12 * ui_k
+	var x1: float = minf(c[&"RH"].x, c[&"RF"].x) - r - 12 * ui_k
+	var y0: float = minf(c[&"LH"].y, c[&"RH"].y) - r
+	var y1: float = maxf(c[&"LF"].y, c[&"RF"].y) + r
+	router.body_area = Rect2(Vector2(x0, y0), Vector2(maxf(x1 - x0, 0.0), maxf(y1 - y0, 0.0)))
+
+
 static func play_frac(size: Vector2) -> float:
 	return 0.74 if size.y > size.x else 0.56
 
 
-## 손·발 패드 중심 y(화면 높이 비율): 설정 패드 높이 1~5단계(3 = 기본, 클수록 위). 세로 화면이라 엄지가 닿는 아래쪽에 둔다(2026-12-04).
-const PAD_HAND_YS := [0.64, 0.58, 0.52, 0.46, 0.40]
-const PAD_FOOT_GAP := 0.24
-static func pad_ys(pad_rise: int) -> Vector2:
-	var hy := float(PAD_HAND_YS[clampi(pad_rise, 1, PAD_HAND_YS.size()) - 1])
-	return Vector2(hy, hy + PAD_FOOT_GAP)
+## 패드 자리(2026-12-04 사용자 "실제 인게임 화면을 가정해서 보여주고 사람이 직접 이동해서 설정"): 저장한 화면 비율, 없으면 기본 자리.
+## 세로 화면이라 기본은 엄지가 닿는 아래쪽. 화면 밖과 위 정보 띠(PAD_TOP px × k) 안으로는 못 간다.
+const PAD_DEFAULT := {&"LH": Vector2(0.11, 0.52), &"RH": Vector2(0.89, 0.52), &"LF": Vector2(0.11, 0.76), &"RF": Vector2(0.89, 0.76)}
+const PAD_TOP := 100.0
+static func pad_centers(size: Vector2, pad_pos: Dictionary, r: float, k: float) -> Dictionary:
+	var out := {}
+	for limb in PAD_DEFAULT:
+		var v: Vector2 = PAD_DEFAULT[limb]
+		var s = pad_pos.get(String(limb))
+		if s is Array and s.size() == 2:
+			v = Vector2(float(s[0]), float(s[1]))
+		out[limb] = Vector2(clampf(v.x * size.x, r, size.x - r), clampf(v.y * size.y, PAD_TOP * k + r, size.y - r))
+	return out
 
 
+## ---------- 패드 맞추기(2026-12-04 사용자 "실제 인게임 화면을 가정해서 보여주고 사람이 직접 이동해서 설정") ----------
+## 설정 [패드 자리 맞추기]로 첫 문제를 열고, 오르는 대신 패드를 끌어 옮긴다. 손발·시계는 움직이지 않는다.
+var pad_setup := false
+var _setup_drag := {}      # 손가락 → {limb, off}
+var _setup_buttons: Array = []
 
-## 패드 중심 x(화면 너비 비율, 왼쪽 패드 기준): 설정 패드 위치 1~5단계(3 = 0.11, 클수록 안쪽).
-const PAD_XS := [0.08, 0.095, 0.11, 0.13, 0.15]
-static func pad_x(pad_inset: int) -> float:
-	return float(PAD_XS[clampi(pad_inset, 1, PAD_XS.size()) - 1])
+
+## kind: "down" | "drag" | "up". 반환: 뗐을 때 저장한 자리(화면 비율), 그 밖에는 {}.
+func _pad_setup_event(index: int, pos: Vector2, kind: String, size: Vector2) -> Dictionary:
+	if kind == "down":
+		for b in _setup_buttons:
+			if (b.rect as Rect2).has_point(pos):
+				_pad_setup_act(str(b.act))
+				return {}
+		var limb := router._pad_at(pos)
+		if limb != &"":
+			_setup_drag[index] = {"limb": limb, "off": router.pads[limb].center - pos}
+	elif kind == "drag" and _setup_drag.has(index):
+		var d: Dictionary = _setup_drag[index]
+		var r: float = router.pads[d.limb].radius
+		var want: Vector2 = pos + d.off
+		var c := pad_centers(size, {String(d.limb): [want.x / size.x, want.y / size.y]}, r, ui_k)
+		router.set_pad(d.limb, c[d.limb], r * 2.0)
+	elif kind == "up" and _setup_drag.has(index):
+		_setup_drag.erase(index)
+		var cs := {}
+		for limb in router.pads:
+			cs[limb] = router.pads[limb].center
+		var ratios := pad_ratios(cs, size)
+		if game != null:
+			game.get_flow().set_control("pad_pos", ratios)
+		_set_body_area(cs, router.pads[&"LH"].radius)
+		return ratios
+	return {}
+
+
+func _pad_setup_act(act: String) -> void:
+	match act:
+		"size-", "size+":
+			var v := int(game.progress.control_get("pad_size")) + (1 if act == "size+" else -1)
+			game.get_flow().set_control("pad_size", v)
+		"reset":
+			game.get_flow().set_control("pad_pos", {})
+		"done":
+			game.pad_setup = false
+			game.home({"tab": "settings"})
+			return
+	_layout()
+
+
+func _pad_setup_input(event: InputEvent) -> void:
+	var size := get_viewport_rect().size
+	if event is InputEventScreenTouch:
+		_pad_setup_event(event.index, event.position, "down" if event.pressed else "up", size)
+	elif event is InputEventScreenDrag:
+		_pad_setup_event(event.index, event.position, "drag", size)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_pad_setup_event(-1, event.position, "down" if event.pressed else "up", size)
+	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		_pad_setup_event(-1, event.position, "drag", size)
+
+
+## 화면 가운데 위 안내 판: 한 줄 안내 + [− 크기 +] [처음대로] [완료].
+func _draw_pad_setup(size: Vector2) -> void:
+	_setup_buttons = []
+	var w := minf(size.x - 40 * ui_k, 760 * ui_k)
+	var box := Rect2(Vector2(size.x * 0.5 - w * 0.5, 110 * ui_k), Vector2(w, 200 * ui_k))
+	hud.panel(self, box, ui_k, Color(0.06, 0.08, 0.11, 0.9), Color(1, 1, 1, 0.25), 22)
+	draw_string(font_b, Vector2(box.position.x, box.position.y + 48 * ui_k), "패드를 끌어 편한 자리에 놓으세요", HORIZONTAL_ALIGNMENT_CENTER, w, int(28 * ui_k), Color.WHITE)
+	var v := int(game.progress.control_get("pad_size")) if game != null else 3
+	var by := box.position.y + 90 * ui_k
+	var bh := 76.0 * ui_k
+	var gap := 12.0 * ui_k
+	var cw := (w - 40 * ui_k - 4 * gap) / 6.0
+	var x := box.position.x + 20 * ui_k
+	for b in [["−", "size-", 1.0], ["크기 %d" % v, "", 1.0], ["+", "size+", 1.0], ["처음대로", "reset", 1.5], ["완료", "done", 1.5]]:
+		var r := Rect2(Vector2(x, by), Vector2(cw * float(b[2]), bh))
+		if b[1] == "":
+			draw_string(font_b, Vector2(r.position.x, r.get_center().y + 10 * ui_k), b[0], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(26 * ui_k), Color(1, 0.86, 0.5))
+		else:
+			var strong: bool = b[1] == "done"
+			_draw_button(r, b[0], int(28 * ui_k), Color(1, 0.8, 0.25) if strong else Color(0.1, 0.12, 0.16, 0.9), Color(0.06, 0.08, 0.11) if strong else Color.WHITE)
+			_setup_buttons.append({"rect": r, "act": b[1]})
+		x += r.size.x + gap
+
+
+## 패드 중심(px) → 저장할 화면 비율 {"LH": [x, y], …}.
+static func pad_ratios(centers: Dictionary, size: Vector2) -> Dictionary:
+	var out := {}
+	for limb in centers:
+		out[String(limb)] = [centers[limb].x / size.x, centers[limb].y / size.y]
+	return out
+
 
 
 func _layout() -> void:
 	var size := get_viewport_rect().size
 	ui_k = maxf(minf(minf(size.x, size.y) / 900.0, maxf(size.x, size.y) / 1600.0), 0.25)  # 세로·가로 같은 글자 크기
 	var pad_d := pad_diameter(ui_k, int(game.progress.control_get("pad_size")) if game != null else 3)
-	var px := pad_x(int(game.progress.control_get("pad_inset")) if game != null else 3)
-	var ys := pad_ys(int(game.progress.control_get("pad_rise")) if game != null else 3)
-	router.set_pad(&"LH", Vector2(px, ys.x) * size, pad_d)
-	router.set_pad(&"LF", Vector2(px, ys.y) * size, pad_d)
-	router.set_pad(&"RH", Vector2(1.0 - px, ys.x) * size, pad_d)
-	router.set_pad(&"RF", Vector2(1.0 - px, ys.y) * size, pad_d)
-	# 네 패드 사이의 네모 공간: 여기서 끌면 몸통(골반 목표)을 그 방향으로 옮긴다(docs/03 v0.9)
 	var r := pad_d * 0.5
-	router.body_area = Rect2(Vector2(px * size.x + r + 12 * ui_k, ys.x * size.y - r), Vector2((1.0 - 2.0 * px) * size.x - 2 * r - 24 * ui_k, (ys.y - ys.x) * size.y + 2 * r))
+	var c := pad_centers(size, game.progress.control_get("pad_pos") if game != null else {}, r, ui_k)
+	for limb in c:
+		router.set_pad(limb, c[limb], pad_d)
+	_set_body_area(c, r)
 	var dpi := float(DisplayServer.screen_get_dpi())
 	router.deadzone_px = maxf(10.0 * ui_k, DEADZONE_MM / 25.4 * dpi)
 	px_per_m = maxf(minf(size.x * play_frac(size) / PLAY_W, size.y / PLAY_H), 10.0)
@@ -697,6 +800,9 @@ func _log(text: String) -> void:
 # ---------- 입력 ----------
 
 func _input(event: InputEvent) -> void:
+	if pad_setup:
+		_pad_setup_input(event)
+		return
 	var press: bool = (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)) and event.pressed
 	if press and session.hold_on_fall and (session.falling or session.halted == &"fall") and overlay.fall_card.is_empty():
 		# 떨어지는 1초(session.falling) 동안의 터치는 잡으려던 손이라 삼킨다. 판정이 끝난 뒤 누르면 건너뛰기(2026-11-21 사용자)
@@ -948,8 +1054,8 @@ func _notification(what: int) -> void:
 
 
 func _pause(manual := false) -> void:
-	if route_preview != null or celebrate_left > 0.0:
-		return  # 루트 읽기·축하는 짧고 판정이 멈춰 있다. 여기서 멈추면 둘 다 끝나지 않아 갇힌다(작업 1 최종 검토)
+	if pad_setup or route_preview != null or celebrate_left > 0.0:
+		return  # 패드 맞추기는 멈출 것이 없다. 루트 읽기·축하는 짧고 판정이 멈춰 있다. 여기서 멈추면 둘 다 끝나지 않아 갇힌다(작업 1 최종 검토)
 	if paused or overlay.blocking() or (not manual and OS.get_cmdline_user_args().has("--no-auto-pause")):
 		return
 	_close_ui()
@@ -1174,6 +1280,8 @@ func _draw() -> void:
 	if not draw_world:
 		_draw_pads(size)
 		_draw_hud(size)
+		if pad_setup:
+			_draw_pad_setup(size)
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color("2b2622"))
 	var tl := w2s(Vector2(-PLAY_W / 2, cam_y + PLAY_H / 2))
@@ -1196,6 +1304,8 @@ func _draw() -> void:
 	_draw_body()
 	_draw_pads(size)
 	_draw_hud(size)
+	if pad_setup:
+		_draw_pad_setup(size)
 
 
 func _draw_body() -> void:
