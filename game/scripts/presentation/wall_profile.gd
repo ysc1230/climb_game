@@ -191,9 +191,7 @@ func volume_push(v: Dictionary, p: Vector3, gap: float) -> Vector3:
 	var q := Vector2(float(v.x) + l.x, float(v.y) + l.y)
 	if not Volumes.contains(v, q, gap) or l.z < -0.05:
 		return p
-	var hs := Volumes.side(v) * 0.5
-	var c := Volumes.center(v)
-	var dz := Volumes.depth_at(v, Vector2(clampf(q.x, c.x - hs, c.x + hs), clampf(q.y, c.y - hs, c.y + hs))) + gap
+	var dz := Volumes.depth_at(v, Volumes.clamp_in(v, q)) + gap
 	if l.z >= dz:
 		return p
 	return fr * Vector3(l.x, l.y, dz)

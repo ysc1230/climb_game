@@ -545,8 +545,7 @@ func _add_route_volume(v: Dictionary) -> void:
 ## 면마다 바깥을 보도록 감는 방향을 맞춘다(삼각의 얇은 쪽처럼 넓이 없는 면은 뺀다).
 static func volume_mesh(f: WallProfile, v: Dictionary) -> ArrayMesh:
 	var c := Volumes.center(v)
-	var h := Volumes.side(v) * 0.5
-	var corners := [c + Vector2(-h, -h), c + Vector2(h, -h), c + Vector2(h, h), c + Vector2(-h, h)]
+	var corners := Volumes.corners(v)
 	var base: Array = corners.map(func(p): return f.point(Vector3(p.x, p.y, 0.0)))
 	var top: Array = corners.map(func(p): return f.point(Vector3(p.x, p.y, Volumes.depth_at(v, p))))
 	var mid := f.point(Vector3(c.x, c.y, Volumes.depth_at(v, c) * 0.5))
@@ -588,7 +587,7 @@ func _add_volume_face(key: String) -> void:
 		return
 	var c := Volumes.center(v)
 	var dz := Volumes.depth_at(v, c)
-	var face := Basis(Quaternion(Vector3(0, 0, 1), Volumes.normal_at(v, c)))
+	var face := Basis(Quaternion(Vector3(0, 0, 1), Volumes.normal_at(v, c))) * Basis(Vector3(0, 0, 1), -deg_to_rad(float(v.rot)))
 	var node := Node3D.new()
 	var t := Transform3D(face, Vector3(c.x, c.y, dz))
 	_on_wall(node, t.origin, t.basis)
@@ -631,7 +630,6 @@ func _add_volume_edge(key: String) -> void:
 	if e.is_empty():
 		return
 	var p: Vector2 = slot.pos
-	var along_x := sid in ["edge_t", "edge_b"]
 	var node := Node3D.new()
 	var t := Transform3D(Basis(), Vector3(p.x, p.y, float(e.depth)))
 	_on_wall(node, t.origin)
@@ -643,13 +641,13 @@ func _add_volume_edge(key: String) -> void:
 		return
 	var bar := BoxMesh.new()
 	var len := Volumes.side(v)
-	bar.size = Vector3(len, 0.05, 0.05) if along_x else Vector3(0.05, len, 0.05)
+	bar.size = Vector3(len, 0.05, 0.05)
 	var glow := MeshInstance3D.new()
 	glow.mesh = bar
 	var gm := _overlay(Color(1, 1, 1, 0.0))
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.material_override = gm
-	_on_wall(glow, Vector3(p.x, p.y, float(e.depth)))
+	_on_wall(glow, Vector3(p.x, p.y, float(e.depth)), Basis(Vector3(0, 0, 1), -deg_to_rad(float(e.rot))))  # 띠는 모서리를 따라(바깥 방향에 수직)
 	glow.visible = false
 	wall_root.add_child(glow)
 	hold_glows[key] = glow

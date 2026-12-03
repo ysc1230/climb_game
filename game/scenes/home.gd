@@ -1199,6 +1199,18 @@ func _draw_settings(size: Vector2) -> void:
 		y += 108 * k
 	var y2 := _draw_sound_settings(Vector2(size.x * 0.5 + 40 * k, 150 * k), size.x * 0.5 - 140 * k)
 	_draw_control_settings(Vector2(size.x * 0.5 + 40 * k, y2 + 40 * k), size.x * 0.5 - 140 * k)
+	_draw_pad_setting(Vector2(x, y + 4 * k), w)
+
+
+## 손발 패드 크기 1~5(2026-12-03, PlayTest.pad_diameter). 반환: 줄 아래 y.
+func _draw_pad_setting(at: Vector2, w: float) -> float:
+	var v := int(game.progress.control_get("pad_size"))
+	draw_string(font_b, Vector2(at.x, at.y + 40 * k), "손발 패드 크기", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k), CHALK)
+	var bx := at.x + w - 250 * k
+	_button(Rect2(Vector2(bx, at.y + 4 * k), Vector2(64, 56) * k), "−", "control", "pad_size=%d" % (v - 1), 28)
+	draw_string(font, Vector2(bx + 64 * k, at.y + 42 * k), "%d / %d" % [v, Progress.PAD_SIZE_MAX], HORIZONTAL_ALIGNMENT_CENTER, 122 * k, int(26 * k), CREAM)
+	_button(Rect2(Vector2(bx + 186 * k, at.y + 4 * k), Vector2(64, 56) * k), "+", "control", "pad_size=%d" % (v + 1), 28)
+	return at.y + 66 * k
 
 
 ## 소리 크기(2026-11-29 사용자): 마스터·배경음·효과음 0~10(SoundBus). 반환: 칸 아래 y.

@@ -83,7 +83,7 @@ func _volume_slot(id: String) -> Dictionary:
 	for e in Volumes.edges(v):
 		if e.slot_id == sid:
 			return {"id": id, "type": "volume", "size": v.size, "rot": e.rot, "x": e.pos.x, "y": e.pos.y, "matchable": true, "role": "edge",
-				"no_feet": sid == "edge_b"}
+				"no_feet": (e.n as Vector2).y < -0.7}
 	var f := Volumes.face(v)
 	if sid == "face" and not f.is_empty():
 		return {"id": id, "type": "volume_face", "size": v.size, "rot": 0, "x": f.pos.x, "y": f.pos.y, "matchable": false, "role": "face"}
@@ -457,6 +457,14 @@ func set_volume(id: String, shape: String, size: String, rot: int) -> void:
 		return
 	_push()
 	var n := Volumes.make(id, shape, v.x, v.y, size, rot)
+	var turn := int(n.rot) - int(v.rot)
+	if turn != 0:  # 돌리면 면 위 홀드도 가운데를 축으로 같이 돈다(2026-12-03)
+		var c := Volumes.center(v)
+		for h in holds.filter(func(x): return Volumes.contains(v, Vector2(x.x, x.y))):
+			var q := c + HoldTypes.rotate(Vector2(h.x, h.y) - c, float(turn))
+			h.x = _sx(q.x)
+			h.y = _sy(q.y)
+			h.rot = _snap_rot(int(h.get("rot", 0)) + turn)
 	for k in n:
 		v[k] = n[k]
 	_clamp_volume(v)
@@ -473,7 +481,7 @@ func remove_volume(id: String) -> void:
 
 
 func _clamp_volume(v: Dictionary) -> void:
-	var h := Volumes.side(v) * 0.5
+	var h := Volumes.extent(v)
 	v.x = snappedf(clampf(float(v.x), -WALL_HALF + h, WALL_HALF - h), 0.01)
 	v.y = snappedf(clampf(float(v.y), Y_MIN + h, maxf(Y_MIN + h, max_y() - h)), 0.01)
 
@@ -518,7 +526,7 @@ func to_route_dict(pelvis := Vector2.INF, angle := 0.0) -> Dictionary:
 		var es: Array = []
 		for e in Volumes.edges(v):
 			es.append({"slot_id": e.slot_id, "pos": [snappedf(e.pos.x, 0.001), snappedf(e.pos.y, 0.001)], "allowed": ["LH", "RH"],
-				"hold_type": "volume", "size": v.size, "rot_deg": e.rot, "hand_area": {"matchable": true}, "no_feet": e.slot_id == "edge_b"})
+				"hold_type": "volume", "size": v.size, "rot_deg": e.rot, "hand_area": {"matchable": true}, "no_feet": (e.n as Vector2).y < -0.7})
 		var fc := Volumes.face(v)
 		if not fc.is_empty():  # 위를 보는 면: 발 비비기(발만)
 			es.append({"slot_id": "face", "pos": [snappedf(fc.pos.x, 0.001), snappedf(fc.pos.y, 0.001)], "allowed": ["LF", "RF"],
@@ -656,12 +664,11 @@ func volume_issues() -> Array:
 	for i in volumes.size():
 		var v: Dictionary = volumes[i]
 		var c := Volumes.center(v)
-		var h := Volumes.side(v) * 0.5
+		var h := Volumes.extent(v)
+		var hs := Volumes.side(v) * 0.5
 		for j in range(i + 1, volumes.size()):
 			var w: Dictionary = volumes[j]
-			var dd := (Volumes.center(w) - c).abs()
-			var hw := h + Volumes.side(w) * 0.5
-			if dd.x < hw - 0.005 and dd.y < hw - 0.005:
+			if Volumes.overlap(v, w):
 				out.append({"text": "%.1fm 볼륨 둘을 떼어 놓으세요" % c.y, "y": c.y, "volume": v.id})
 		for k in range(1, walls.size()):
 			var fy := float(walls[k].from_y)
@@ -669,9 +676,9 @@ func volume_issues() -> Array:
 				out.append({"text": "볼륨을 꺾이는 곳(%dm) 위나 아래로 옮기세요" % int(fy), "y": c.y, "volume": v.id})
 				break
 		for hd in holds:
-			var d := (Vector2(hd.x, hd.y) - c).abs()
-			var inside := d.x <= h + HOLD_EDGE and d.y <= h + HOLD_EDGE
-			var clear_in := d.x <= h - HOLD_EDGE and d.y <= h - HOLD_EDGE
+			var d := Volumes.local(v, Vector2(hd.x, hd.y)).abs()
+			var inside := d.x <= hs + HOLD_EDGE and d.y <= hs + HOLD_EDGE
+			var clear_in := d.x <= hs - HOLD_EDGE and d.y <= hs - HOLD_EDGE
 			if inside and not clear_in:
 				out.append({"text": "%s를 볼륨 모서리에서 떼세요" % HoldTypes.name_ko(hd.type), "y": hd.y, "hold": hd.id})
 	return out

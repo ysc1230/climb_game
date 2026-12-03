@@ -434,10 +434,16 @@ func _end_tutorial_rules() -> void:
 		session.rules.stamina[hand] = 100.0
 
 
+## 패드 지름(px): 설정 패드 크기 1~5단계(3 = 160).
+const PAD_SCALES := [0.8, 0.9, 1.0, 1.15, 1.3]
+static func pad_diameter(k: float, pad_size: int) -> float:
+	return 160.0 * k * float(PAD_SCALES[clampi(pad_size, 1, PAD_SCALES.size()) - 1])
+
+
 func _layout() -> void:
 	var size := get_viewport_rect().size
 	ui_k = maxf(minf(size.x / 1600.0, size.y / 900.0), 0.25)
-	var pad_d := 160.0 * ui_k
+	var pad_d := pad_diameter(ui_k, int(game.progress.control_get("pad_size")) if game != null else 3)
 	router.set_pad(&"LH", Vector2(0.11, 0.30) * size, pad_d)
 	router.set_pad(&"LF", Vector2(0.11, 0.72) * size, pad_d)
 	router.set_pad(&"RH", Vector2(0.89, 0.30) * size, pad_d)

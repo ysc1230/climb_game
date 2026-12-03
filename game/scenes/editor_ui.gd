@@ -318,7 +318,7 @@ func _drag(pos: Vector2, rel: Vector2) -> void:
 		queue_redraw()
 	elif tool == "edit" and not vol.is_empty() and _tut_edit_ok():
 		# 고른 볼륨을 끈다: 그 면의 홀드도 같이(벽 밖·바닥 아래로는 안 감)
-		var hs := Volumes.side(vol) * 0.5
+		var hs := Volumes.extent(vol)
 		var c := Volumes.center(vol)
 		var to: Vector2 = c + view.screen_to_wall(pos) - _press.wall
 		to = Vector2(clampf(to.x, -RouteDraft.WALL_HALF + hs, RouteDraft.WALL_HALF - hs), clampf(to.y, RouteDraft.Y_MIN + hs, maxf(RouteDraft.Y_MIN + hs, draft.max_y() - hs)))
@@ -1024,10 +1024,10 @@ func _draw_wall_overlay(_size: Vector2) -> void:
 				var a0: Vector2 = e.pos + off - along
 				var a1: Vector2 = e.pos + off + along
 				if view.in_view(a0) and view.in_view(a1):
-					draw_line(w2s.call(a0), w2s.call(a1), Color(GOOD if e.slot_id != "edge_b" else WARN, 0.85), 4.0 * k, true)
+					draw_line(w2s.call(a0), w2s.call(a1), Color(GOOD if (e.n as Vector2).y >= -0.7 else WARN, 0.85), 4.0 * k, true)
 			var fc := Volumes.face(v)
 			if not fc.is_empty():
-				var q := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].map(func(c): return Volumes.center(v) + off + c * hs * 0.8)
+				var q := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].map(func(c): return Volumes.world(v, c * hs * 0.8) + off)
 				if q.all(func(c): return view.in_view(c)):
 					var sc := PackedVector2Array(q.map(func(c): return w2s.call(c)))
 					sc.append(sc[0])
@@ -1038,9 +1038,8 @@ func _draw_wall_overlay(_size: Vector2) -> void:
 		var sel: bool = v.id == selected
 		if not (sel or bad_vols.has(v.id)) or float(v.y) < lo - 1.0 or float(v.y) > hi + 1.0:
 			continue
-		var c := Volumes.center(v) + (_preview.off as Vector2 if _preview.get("id", "") == v.id else Vector2.ZERO)
-		var hs := Volumes.side(v) * 0.5
-		var pts := [c + Vector2(-hs, -hs), c + Vector2(hs, -hs), c + Vector2(hs, hs), c + Vector2(-hs, hs)]
+		var off2: Vector2 = _preview.off if _preview.get("id", "") == v.id else Vector2.ZERO
+		var pts := Volumes.corners(v).map(func(q): return q + off2)
 		if not pts.all(func(q): return view.in_view(q)):
 			continue
 		var sc := PackedVector2Array(pts.map(func(q): return w2s.call(q)))
@@ -1268,12 +1267,14 @@ func _draw_volume_panel(_size: Vector2, x: float, w: float, y: float, cw: float)
 		_button(Rect2(Vector2(x + i * (cw + 10 * k), y), Vector2(cw, 46 * k)), SIZE_KO[sz], "size", sz, 19, cur == sz and tool == "edit")
 	y += 56 * k
 	var rot := int(v.rot) if not v.is_empty() else sel_vrot
-	if shape == "wedge":
-		_text(Vector2(x, y + 16 * k), "두꺼운 쪽: %s" % THICK_KO[rot], 16, DIM)
-		y += 24 * k
-		_button(Rect2(Vector2(x, y), Vector2(cw * 1.5, 46 * k)), "↺ 90°", "vrot", "-90", 19)
-		_button(Rect2(Vector2(x + cw * 1.5 + 10 * k, y), Vector2(cw * 1.5, 46 * k)), "↻ 90°", "vrot", "90", 19)
-		y += 56 * k
+	# 돌리기(2026-12-03 사용자 "볼륨 회전이 가능하도록"): 상자·삼각 모두 15°·90°
+	_text(Vector2(x, y + 16 * k), ("두꺼운 쪽: %s" % THICK_KO[rot]) if shape == "wedge" and THICK_KO.has(rot) else "방향: %d°" % rot, 16, DIM)
+	y += 24 * k
+	var bw4 := (w - 30 * k) / 4.0
+	for i in 4:
+		var b: Array = [["↺ 90°", "-90"], ["↺ 15°", "-15"], ["↻ 15°", "15"], ["↻ 90°", "90"]][i]
+		_button(Rect2(Vector2(x + i * (bw4 + 10 * k), y), Vector2(bw4, 46 * k)), b[0], "vrot", b[1], 18)
+	y += 56 * k
 	if v.is_empty():
 		_wrap(Vector2(x, y + 20 * k), "고르고 빈 벽을 누르세요. 초록 모서리: 손발 · 주황: 손만 · 보라 면: 발.", w, 17, DIM)
 		return

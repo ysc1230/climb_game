@@ -922,6 +922,8 @@ func _dyno_reachable(v: Vector2) -> Array:
 func _dyno_target_ok(key: String) -> bool:
 	var slot: Dictionary = route.slots[key]
 	var ok: bool = route.goal_slots.has(key) or bool(slot.get("hand_area", {}).get("matchable", false))
+	if slot.get("hold_type", &"") == &"volume":  # 볼륨은 위를 보는 모서리(45° 안)로만(2026-12-03 사용자 "윗면에만 다이노")
+		ok = ok and HoldTypes.rotate(Vector2(0, 1), float(slot.get("rot_deg", 0))).y >= 0.7
 	return ok and not _dyno_banned.has(String(key).get_base_dir())
 
 

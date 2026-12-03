@@ -343,10 +343,7 @@ static func volume_floor(route, pos: Vector2, up: Vector3) -> float:
 				f = maxf(f, Terrain.depth_of(terrain, p) + VOLUME_BODY_CLEAR)
 			for v in route.volumes:
 				if Volumes.contains(v, p, VOLUME_BODY_R):  # 옆에 붙어도 몸통·머리 두께만큼은 걸친다
-					var hs := Volumes.side(v) * 0.5
-					var c := Volumes.center(v)
-					var q := Vector2(clampf(p.x, c.x - hs, c.x + hs), clampf(p.y, c.y - hs, c.y + hs))
-					f = maxf(f, Volumes.depth_at(v, q) + VOLUME_BODY_CLEAR)
+					f = maxf(f, Volumes.depth_at(v, Volumes.clamp_in(v, p)) + VOLUME_BODY_CLEAR)
 	return f
 
 
