@@ -62,3 +62,16 @@ func test_rotate_carries_holds() -> void:
 	runner.check(is_equal_approx(float(hd.x), 0.0) and is_equal_approx(float(hd.y), 2.3) and int(hd.rot) == 90, "면 위 홀드도 같이 돎 %s" % [hd])
 	d.undo()
 	runner.check(is_equal_approx(float(d.hold(h).x), 0.2) and int(d.volume(id).rot) == 0, "되돌리면 하나로 돌아옴")
+
+
+## 플레이 화면 모서리 빛 띠(play_3d._add_volume_edge): x축 띠를 e.rot만큼 돌린다. 띠는 모서리를 따라야 하니 바깥 방향 n에 수직.
+func test_edge_bar_along_edge() -> void:
+	for shape in ["box", "wedge"]:
+		for rot in range(0, 360, Volumes.ROT_STEP):
+			var v := Volumes.make("V01", shape, 0.0, 2.0, "M", rot)
+			for e in Volumes.edges(v):
+				var bar := HoldTypes.rotate(Vector2(1, 0), float(e.rot))
+				if absf(bar.dot(e.n as Vector2)) > 0.02:
+					runner.check(false, "%s %d° %s: 띠 %s, 바깥 %s" % [shape, rot, e.slot_id, bar, e.n])
+					return
+	runner.check(true, "모든 각도에서 띠가 모서리를 따름")
