@@ -282,6 +282,21 @@ func _icon_load(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 	ci.draw_string(font, c + Vector2(-0.4 * s, 0.45 * s), "kg", HORIZONTAL_ALIGNMENT_CENTER, 0.8 * s, int(s * 0.55), NIGHT)
 
 
-func _icon_shoe(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.75, -0.5) * s, c + Vector2(-0.3, -0.5) * s, c + Vector2(-0.15, -0.05) * s, c + Vector2(0.55, 0.12) * s, c + Vector2(0.8, 0.4) * s, c + Vector2(0.75, 0.55) * s, c + Vector2(-0.8, 0.55) * s]), col)
-	ci.draw_line(c + Vector2(-0.8, 0.38) * s, c + Vector2(0.78, 0.38) * s, Color(0, 0, 0, 0.3), maxf(1.0, s * 0.08))
+func _icon_shoe(ci: CanvasItem, c: Vector2, s: float, col: Color, mirror := false) -> void:
+	var m := Vector2(-1.0 if mirror else 1.0, 1.0)
+	var pts := PackedVector2Array()
+	for v in [Vector2(-0.75, -0.5), Vector2(-0.3, -0.5), Vector2(-0.15, -0.05), Vector2(0.55, 0.12), Vector2(0.8, 0.4), Vector2(0.75, 0.55), Vector2(-0.8, 0.55)]:
+		pts.append(c + v * m * s)
+	ci.draw_colored_polygon(pts, col)
+	ci.draw_line(c + Vector2(-0.8, 0.38) * m * s, c + Vector2(0.78, 0.38) * m * s, Color(0, 0, 0, 0.3), maxf(1.0, s * 0.08))
+
+
+## 조작 패드 가운데 그림(2026-12-02 사용자 "버튼에 대한 이미지를 바꿔봐"): 손·암벽화, 왼쪽 것은 좌우를 뒤집는다. 어두운 그림자 위에 흰색.
+func draw_limb_icon(ci: CanvasItem, c: Vector2, s: float, hand: bool, left: bool) -> void:
+	for pass_i in 2:
+		var o := Vector2(0, s * 0.08) if pass_i == 0 else Vector2.ZERO
+		var col := Color(0.08, 0.07, 0.10, 0.55) if pass_i == 0 else Color.WHITE
+		if hand:
+			_icon_hand(ci, c + o, s, col, not left)
+		else:
+			_icon_shoe(ci, c + o, s, col, left)

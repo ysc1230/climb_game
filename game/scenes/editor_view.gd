@@ -77,8 +77,6 @@ func _rebuild_wall() -> void:
 			n.get_parent().remove_child(n)
 		n.queue_free()
 	_built.clear()
-	_wings.clear()
-	_neighbors.clear()
 	rng.seed = 1230
 	var before := {}
 	for c in get_children() + wall_root.get_children():
@@ -171,7 +169,3 @@ func _update_camera() -> void:
 	camera.position = fold.push_in_front(camera.position, CAM_WALL_GAP, logic.route.volumes)
 	camera.position.y = maxf(camera.position.y, CAM_MIN_Y)  # 올려다볼 때 매트 아래로 내려가지 않게
 	camera.look_at(_eye_at, Vector3.UP)
-	for w in _wings:
-		w.visible = absf(cam_yaw) < deg_to_rad(10.0)  # 옆벽(장식)이 돈 카메라를 가린다
-	for nb in _neighbors:
-		(nb[1] as Node3D).visible = cam_yaw * float(nb[0]) < deg_to_rad(20.0)

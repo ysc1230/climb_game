@@ -267,11 +267,11 @@ const VOLUME_SAND := Color("d2b07a")  # 볼륨(모래·황토색, 0.20까지)
 ## gym = 차분한 남회색 판넬(색 홀드가 눈에 띔), rock = 자연 암벽(바위 셰이더, 하늘·땅 배경, 바위색 홀드에 초크).
 ## 캐릭터 색이 바뀌지 않게 주변광·해는 그대로 두고 벽·배경·안개만 바꾼다.
 const STYLES := {
-	"gym": {"wall": Color("5f6975"), "wall_shade": Color("2c323b"), "wing": Color("49515c"), "wing_shade": Color("262b33"),
+	"gym": {"wall": Color("5f6975"), "wall_shade": Color("2c323b"),
 		"volumes": [Color("3f444c"), Color("5f7790"), Color("4b5566")], "bolt": Color("15181c"), "room": Color("2a2e34"),
 		"bg": Color("23272d"), "fog": Color("8a9098"),
-		"mat": Color("3d4f6e"), "floor": Color("33373d"), "trim": Color("1f2226"), "neighbors": true},
-	"rock": {"wall": Color("847f7a"), "wall_shade": Color("47433f"), "wing": Color("726d68"), "wing_shade": Color("3a3632"),
+		"mat": Color("3d4f6e"), "floor": Color("33373d"), "trim": Color("1f2226")},
+	"rock": {"wall": Color("847f7a"), "wall_shade": Color("47433f"),
 		"volumes": [Color("847f7a")], "bolt": Color("15181c"), "room": Color("9cc0e2"), "mat": Color("3d4f6e"),
 		"bg": Color("9cc0e2"), "fog": Color("b8cde0"), "ground": Color("6b6152")},
 }
@@ -290,8 +290,10 @@ func _wall_mat(col: Color, shade_col: Color) -> ShaderMaterial:
 	m.set_shader_parameter("wall_uv", true)
 	m.set_shader_parameter("rock_pattern", rock)
 	m.set_shader_parameter("bolt_color", _style().bolt)
+	m.set_shader_parameter("panel_tint", not rock)
 	return m
 const MAT_GRAY := Color("6b6f72")
+const SIDE_W := 12.0  # 옆벽이 이어지는 끝(방 상자 반폭 13 안)
 
 
 func _build_wall() -> void:
@@ -301,6 +303,10 @@ func _build_wall() -> void:
 	var st: Dictionary = _style()
 	var wall_m := _wall_mat(st.wall, st.wall_shade)
 	# 앞면이 카메라 쪽(Godot 앞면 = 시계 방향 감김)이 되게 오른쪽 → 왼쪽으로 잇는다
+	var edge := half_w  # 문제 벽 반폭: 지형이 홀드 밖까지 걸치면 그만큼 넓힌다(옆벽은 평평)
+	for t in logic.route.terrain:
+		edge = maxf(edge, absf(float(t.x)) + float(t.rx))
+	half_w = edge
 	var wall_mesh := _fold_strip(Vector2(half_w, -0.02), Vector2(-half_w, -0.02), -0.6, top) if logic.route.terrain.is_empty() \
 		else terrain_mesh(fold, logic.route.terrain, Vector2(half_w, -0.02), Vector2(-half_w, -0.02), -0.6, top)  # 지형(2026-11-29)
 	if not logic.route.terrain.is_empty():
@@ -337,23 +343,13 @@ func _build_wall() -> void:
 		var cap := _mesh(_box(Vector3(2.0 * half_w, 0.08, 0.14)), tm, true)
 		_on_wall(cap, Vector3(0, top - 0.04, 0.05))
 		wall_root.add_child(cap)
-	if st.get("neighbors", false):
-		_add_neighbor_walls(half_w, top)
 	if st.has("ground"):  # 자연 암벽: 하늘색 상자 바닥에 흙 땅
 		var gm := _toon(st.ground, st.ground.darkened(0.4))
 		gm.next_pass = null
 		var ground := _mesh(_box(Vector3(25.8, 0.02, 25.8)), gm, false)
 		ground.position = Vector3(0, MAT_TOP_Y - 0.24, 1.0)
 		add_child(ground)
-	# 옆벽: 같은 합판 톤을 어둡게, 화면 밖으로 빠지게(판정 없음). 벽 가장자리에서 앞으로 38° 벌어진 띠, 벽과 같이 접힘
-	for side in [-1, 1]:
-		var wm := _wall_mat(st.wing, st.wing_shade)
-		wm.set_shader_parameter("rock_bump", 0.0)
-		var inner := Vector2(side * half_w, -0.02)
-		var outer := inner + Vector2(side * 2.4 * cos(deg_to_rad(38.0)), 2.4 * sin(deg_to_rad(38.0)))
-		var wing := _mesh(_fold_strip(inner if side < 0 else outer, outer if side < 0 else inner, -1.0, top + 0.5, 0.15), wm, true)  # 장식이라 꺾임을 성기게
-		wall_root.add_child(wing)
-		_wings.append(wing)
+	_build_sides(edge, top, st)
 	# 만든 문제의 볼륨(2026-11-28): 잡고 딛는 덩어리. 장식 볼륨과 달리 벽 안에 놓인다
 	volume_nodes.clear()
 	for v in logic.route.volumes:
@@ -361,34 +357,49 @@ func _build_wall() -> void:
 	# 장식 볼륨(가장자리 상자·삼각)은 없앴다(2026-11-29 사용자: 홀드를 옮기거나 벽을 늘릴 때마다 생겨 볼륨과 헷갈림)
 
 
-## 이웃 벽(배경, 판정 없음): 옆벽 바깥에 다른 등반 벽 두 면. 시점을 넓히거나 돌려도 회색 빈 공간 대신 암장 안처럼 보인다.
-## 홀드와 헷갈리지 않게 홀드는 두지 않고 어두운 판넬과 볼륨만. 벽 접기(wall_root)를 따르지 않는 월드 고정.
-func _add_neighbor_walls(half_w: float, top: float) -> void:
-	var st: Dictionary = _style()
-	var h := maxf(top + 0.8, 4.5)
-	for side in [-1, 1]:
-		var m := _toon(st.wing.darkened(0.25), st.wing_shade.darkened(0.25), true)
-		m.set_shader_parameter("bolt_color", st.bolt)
-		var panel := _mesh(_box(Vector3(5.0, h, 0.2)), m, true)
-		_neighbors.append([side, panel])
-		var x: float = side * (half_w + 2.4 * cos(deg_to_rad(38.0)) + 2.3)
-		panel.transform = Transform3D(Basis(Vector3.UP, -side * deg_to_rad(55.0)), Vector3(x, MAT_TOP_Y + h * 0.5 - 0.25, 2.6))
-		add_child(panel)
-		var vols: Array = st.volumes
-		for i in 4:
-			var pyr := CylinderMesh.new()
-			pyr.radial_segments = 4 if i % 2 == 0 else 3
-			pyr.rings = 1
-			var size := rng.randf_range(0.35, 0.6)
-			pyr.bottom_radius = size
-			pyr.top_radius = size * 0.08
-			pyr.height = size * 0.6
-			var vc: Color = vols[(i + (1 if side > 0 else 0)) % vols.size()]
-			var vm := _toon(vc.darkened(0.15), vc.darkened(0.55))
-			var v := _mesh(pyr, vm, true)
-			var local := Vector3(rng.randf_range(-1.8, 1.8), rng.randf_range(-h * 0.35, h * 0.35), 0.1 + size * 0.3)
-			v.transform = Transform3D(Basis(Vector3.BACK, rng.randf() * PI) * Basis(Vector3.RIGHT, PI / 2.0), local)
-			panel.add_child(v)  # 판넬과 같이 숨긴다
+## 옆벽(2026-12-03 사용자 "카메라를 돌리면 사라지거나 벽이 뚫려", "문제 벽만 튀어나오게", "색깔도 똑같이"): 판정 없음.
+## 뒤 수직 벽(z = 접힌 벽의 가장 안쪽)이 SIDE_W까지 막고, 문제 벽과 그 사이를 날개로 잇는다.
+## 날개: WING_W 폭에서 꺾임이 서서히 수직으로 돌아온다(2026-12-03 사용자가 상자형 대신 고름). 색은 문제 벽과 같다.
+## 모든 면이 접힌 벽 겉면보다 안쪽이라 벽 앞으로 밀리는 카메라(push_in_front)를 가리지 않는다.
+const WING_W := 1.5
+
+
+func _build_sides(edge: float, top: float, st: Dictionary) -> void:
+	var rows := strip_rows(fold, -0.6, top, 0.15)
+	var zb := -0.02
+	var hi := 0.0
+	for r in rows:
+		var q := fold.point(Vector3(0, r, -0.02))
+		zb = minf(zb, q.z)
+		hi = maxf(hi, q.y)
+	zb -= 0.03  # 수직인 곳에서 문제 벽과 겹쳐 깜빡이지 않게 조금 뒤
+	var back := func(x: float, r: float) -> Vector3: return Vector3(x, fold.point(Vector3(0, r, 0)).y, zb)
+	var wm := _wall_mat(st.wall, st.wall_shade)
+	wm.set_shader_parameter("rock_bump", 0.0)
+	wm.set_shader_parameter("wall_uv", false)  # 월드 xy로 판넬(비틀린 날개도 판넬이 반듯하게)
+	# 뒤 수직 벽: 문제 벽 뒤까지 전체 폭
+	wall_root.add_child(_mesh(_grid(func(x, y): return Vector3(x, y, zb), [SIDE_W, -SIDE_W], [-0.6, hi + 1.0]), wm, true))
+	for side in [-1.0, 1.0]:
+		var xs := []
+		for i in 9:
+			xs.append(side * (edge + WING_W * (1.0 - i / 8.0)) if side > 0 else side * (edge + WING_W * i / 8.0))
+		var wing := func(x, r):
+			var t := smoothstep(0.0, 1.0, (absf(x) - edge) / WING_W)
+			return fold.point(Vector3(x, r, -0.02)).lerp(back.call(x, r), t)
+		wall_root.add_child(_mesh(_grid(wing, xs, rows), wm, true))
+
+
+## 격자 메시: pos(x, r)를 xs(오른쪽 → 왼쪽) × rows(아래 → 위)로. _fold_strip과 같은 감김(앞면이 방 쪽).
+func _grid(pos: Callable, xs: Array, rows) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows.size() - 1:
+		for j in xs.size() - 1:
+			var q := [pos.call(xs[j], rows[i]), pos.call(xs[j + 1], rows[i]), pos.call(xs[j + 1], rows[i + 1]), pos.call(xs[j], rows[i + 1])]
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(q[k])
+	st.generate_normals()
+	return st.commit()
 
 
 func _box(size: Vector3) -> BoxMesh:
@@ -488,6 +499,27 @@ func _build_holds() -> void:
 		_add_hold(key)
 
 
+var _mark_mats := {}
+## 실내 벽 홀드 둘레 자국(2026-12-02): 손 홀드는 흰 초크 얼룩, 발 홀드는 아래쪽에 가로로 긴 검은 고무 자국.
+func _add_wall_mark(at: Vector3, face: Basis, foot: bool) -> void:
+	if not _mark_mats.has(foot):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://art/shaders/wall_mark.gdshader")
+		m.set_shader_parameter("tint", Color("15161a") if foot else Color("f4f1ea"))
+		m.set_shader_parameter("strength", 0.6 if foot else 0.75)
+		m.set_shader_parameter("squash", 2.2 if foot else 1.0)
+		_mark_mats[foot] = m
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.3, 0.3) if foot else Vector2(0.36, 0.36)
+	q.mesh = qm
+	q.material_override = _mark_mats[foot]
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var off := Vector3(0, -0.07, 0.003) if foot else Vector3(0, 0.03, 0.003)
+	_on_wall(q, at + face * off, face.rotated(face * Vector3.BACK, (fmod(absf(at.x * 7.3 + at.y * 3.1), 1.0) - 0.5) * 0.8))  # rng를 쓰면 뒤 홀드 모양이 바뀐다
+	wall_root.add_child(q)
+
+
 # ---------- 볼륨(2026-11-28) ----------
 
 var volume_nodes := {}  # 볼륨 id → MeshInstance3D(월드 좌표 메시)
@@ -507,24 +539,6 @@ func _add_route_volume(v: Dictionary) -> void:
 	var node := _mesh(volume_mesh(fold, v), m, true)
 	wall_root.add_child(node)
 	volume_nodes[v.id] = node
-	# 모서리마다 잡을 자리 표시(초크 자국, 크기별 Volumes.GRIP_SPOTS개): 모서리 어디든 잡는다는 표시. 볼륨과 함께 옮겨진다(같은 노드 아래)
-	var chalk := _toon(Color("f3efe6"), Color("c9c2b6"))
-	chalk.next_pass = null
-	var dot := SphereMesh.new()
-	dot.radius = 0.018
-	dot.height = 0.012
-	var n: int = Volumes.GRIP_SPOTS.get(v.size, 5)
-	var h := Volumes.side(v) * 0.5
-	for e in Volumes.edges(v):
-		var out: Vector2 = HoldTypes.rotate(Vector2(0, 1), float(e.rot))
-		var along := Vector2(-out.y, out.x)
-		for i in n:
-			var p: Vector2 = (e.pos as Vector2) + along * (-h + (2.0 * i + 1.0) * h / n) - out * 0.012
-			var mi := MeshInstance3D.new()
-			mi.mesh = dot
-			mi.material_override = chalk
-			mi.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0), fold.point(Vector3(p.x, p.y, Volumes.depth_at(v, p) + 0.004)))
-			node.add_child(mi)
 
 
 ## 볼륨 메시(월드 좌표): 바닥 네 모서리와 겉면 네 모서리(깊이 Volumes.depth_at)를 접힌 벽에 놓고 겉면·옆면을 잇는다.
@@ -682,6 +696,8 @@ func _add_hold(key: String) -> void:
 	climber_pose.surface_top[key] = mesh.get_aabb().end.y * sc  # 홀드 윗면(발끝을 여기 얹는다)
 	if not build_glows:
 		return
+	if logic.route.wall_style != "rock" and vol.is_empty():
+		_add_wall_mark(Vector3(p.x, p.y, mz), face, foot_kind and not is_goal)
 	var glow := MeshInstance3D.new()
 	glow.mesh = mesh
 	var gm := _overlay(Color(1, 1, 1, 0.0))
@@ -1438,8 +1454,6 @@ func _build_model() -> bool:
 
 const CAM_MIN_Y := 0.6  # 기운 벽에서 카메라 최저 높이(m, 매트 위)
 const CAM_WALL_GAP := 0.8  # 시점 카메라가 벽면에서 떨어지는 최소 거리(m)
-var _wings: Array[MeshInstance3D] = []  # 옆벽: 비스듬히·옆 시점에서는 카메라를 가려 숨긴다
-var _neighbors := []  # [side, 판넬]: 이웃 벽(배경). 카메라가 그쪽으로 돌면 가리므로 숨긴다
 
 
 func _update_camera() -> void:
@@ -1455,10 +1469,6 @@ func _update_camera() -> void:
 	var th := fold.angle_rad(logic.cam_y)  # 꺾이는 벽(docs/57): 카메라 높이의 벽 각도(경계에서 부드럽게 바뀜)
 	var yaw: float = logic.cam_yaw
 	var free_cam: bool = logic.route.wall_deg > 0.0 or yaw != 0.0 or logic.cam_pitch != 0.0 or logic.cam_zoom != 1.0
-	for w in _wings:
-		w.visible = absf(yaw) < deg_to_rad(10.0)  # 옆벽(장식)이 돈 카메라를 가린다
-	for nb in _neighbors:
-		(nb[1] as Node3D).visible = yaw * float(nb[0]) < deg_to_rad(20.0)
 	var look := fold.point(Vector3(logic.session.body.pos.x * smoothstep(0.0, 0.3, absf(yaw)), logic.cam_y, CONTACT_DEPTH))
 	camera.position = look + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, th * 0.25 + float(logic.cam_pitch)) * Vector3(0, 0, dist * float(logic.cam_zoom))
 	if free_cam:

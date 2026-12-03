@@ -24,6 +24,8 @@ uniform bool wall_uv = false;
 uniform bool rock_pattern = false;
 uniform bool vertex_shade = false;  // 지형 벽(2026-11-29): 정점 색(윗면 밝게, 아랫면·움푹한 안쪽 어둡게)을 곱한다
 uniform float rock_bump = 1.5;  // 법선 흔들기 세기(비스듬히 빛 받는 옆벽은 0: 줄무늬가 생김)
+// 실내 판넬 색(2026-12-03): 판마다 회색·모래색·연한 남색을 섞고, 바닥 가까이는 어둡게(조명이 위에서).
+uniform bool panel_tint = false;
 uniform vec4 bolt_color : source_color = vec4(0.19, 0.16, 0.13, 1.0);
 
 varying vec3 wpos;
@@ -55,6 +57,12 @@ void fragment() {
 		vec2 pc = wxy / panel_size;
 		vec2 f = fract(pc);
 		c *= 1.0 + (hash(floor(pc)) - 0.5) * 0.09;  // 판마다 조금 다른 톤
+		if (panel_tint) {
+			float hp = hash(floor(pc) + vec2(3.7, 9.1));
+			c *= hp < 0.22 ? vec3(1.07, 1.02, 0.92) : (hp < 0.4 ? vec3(0.94, 0.99, 1.07) : vec3(1.0));
+			c *= mix(0.78, 1.0, smoothstep(-0.6, 2.2, wxy.y));  // 바닥 가까이 어둡게
+			c *= 1.0 + 0.07 * (1.0 - smoothstep(0.0, 0.05, (1.0 - fract(pc).y) * panel_size));  // 판 윗날이 빛을 받음
+		}
 		float n = vnoise(wxy * 2.5) * 0.6 + vnoise(wxy * 11.0) * 0.4;
 		c *= 0.93 + 0.12 * n;  // 얼룩
 		vec2 e = min(f, 1.0 - f) * panel_size;

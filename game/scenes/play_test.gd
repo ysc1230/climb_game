@@ -1215,10 +1215,9 @@ func _draw_pads(size: Vector2) -> void:
 		draw_arc(p.center, p.radius, 0, TAU, 48, Color(0.08, 0.07, 0.10, 0.6), 7.0 * ui_k)
 		draw_arc(p.center, p.radius, 0, TAU, 48, Color(col, 0.95), 3.5 * ui_k)
 		_draw_dpad(p, col, router.knob(limb))
-		var label := "%s%s" % ["왼" if limb in [&"LH", &"LF"] else "오른", "손" if PoseSolver.is_hand(limb) else "발"]
-		var fs := int(30 * ui_k)
-		draw_string_outline(font_b, p.center + Vector2(-p.radius, 10 * ui_k), label, HORIZONTAL_ALIGNMENT_CENTER, p.radius * 2, fs, int(6 * ui_k), Color(UI_NIGHT, 0.75))
-		draw_string(font_b, p.center + Vector2(-p.radius, 10 * ui_k), label, HORIZONTAL_ALIGNMENT_CENTER, p.radius * 2, fs, Color.WHITE)
+		var left: bool = limb in [&"LH", &"LF"]
+		if router.knob(limb) == null:  # 누르는 동안은 손잡이만
+			hud.draw_limb_icon(self, p.center, p.radius * 0.42, PoseSolver.is_hand(limb), left)
 		# 튜토리얼: 지금 움직일 팔다리의 패드를 금색으로 깜빡여 강조(기획 §7)
 		var target: bool = _tutorial_limb() == limb  # 게이지 강조: 목표 손(팔 힘 수업은 재는 손)
 		if tutorial != null and tutorial.lock_limb() == limb:  # 고리: 지금 움직일 수 있는 손발(TutorialRunner.lock_limb)
@@ -1241,7 +1240,6 @@ func _draw_dpad(p: Dictionary, col: Color, knob) -> void:
 		var side := d.orthogonal() * r * 0.13
 		draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), Color(1, 1, 1, 0.75))
 		draw_polyline(PackedVector2Array([tip, base + side, base - side, tip]), ink, 2.0 * ui_k)
-	draw_arc(c, r * 0.22, 0, TAU, 32, Color(1, 1, 1, 0.35), 2.0 * ui_k)
 	if knob != null:
 		var kp: Vector2 = c + (knob as Vector2)
 		draw_circle(kp, r * 0.24, Color(col.lightened(0.3), 0.85))
