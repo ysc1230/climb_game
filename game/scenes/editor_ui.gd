@@ -1172,7 +1172,7 @@ func _draw_tools(size: Vector2) -> void:
 
 func _draw_panel(size: Vector2) -> void:
 	var x := px
-	var w := 360 * k
+	var w := (size.x - x - 24 * k) if tall else 360 * k  # 세로: 판 너비를 다 써서 버튼을 크게
 	if tall:  # 세로: 화면 아래 판(오른쪽 빈 곳에 조절 원)
 		draw_style_box(_box(Color(NIGHT, 0.8), 18 * k, HAIR, 1.5), Rect2(Vector2(x - 26 * k, ptop - 4 * k), Vector2(size.x - x + 20 * k, size.y - 52 * k - ptop + 4 * k)))
 	else:

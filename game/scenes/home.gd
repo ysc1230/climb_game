@@ -1241,7 +1241,7 @@ func _draw_settings(size: Vector2) -> void:
 		var on: bool = game.progress.display_on(row[0])
 		var dim: bool = row[0] == "balance_hint" and not game.progress.display_on("balance")
 		draw_string(font, Vector2(x, y + 36 * k), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(25 * k), DIM if dim else Color.WHITE)
-		draw_multiline_string(font, Vector2(x, y + 62 * k), row[2], HORIZONTAL_ALIGNMENT_LEFT, w - 170 * k, int(17 * k), 3, DIM)
+		draw_multiline_string(font, Vector2(x, y + 62 * k), row[2], HORIZONTAL_ALIGNMENT_LEFT, w - 170 * k, int((19 if tall else 17) * k), 3, DIM)
 		_button(Rect2(Vector2(x + w - 140 * k, y + 14 * k), Vector2(140, 52) * k), "켜짐" if on else "꺼짐", "display", row[0], 22, on)
 		y += step
 	if tall:

@@ -460,7 +460,7 @@ static func play_frac(size: Vector2) -> float:
 
 ## 패드 자리(2026-12-04 사용자 "실제 인게임 화면을 가정해서 보여주고 사람이 직접 이동해서 설정"): 저장한 화면 비율, 없으면 기본 자리.
 ## 세로 화면이라 기본은 엄지가 닿는 아래쪽. 화면 밖과 위 정보 띠(PAD_TOP px × k) 안으로는 못 간다.
-const PAD_DEFAULT := {&"LH": Vector2(0.11, 0.52), &"RH": Vector2(0.89, 0.52), &"LF": Vector2(0.11, 0.76), &"RF": Vector2(0.89, 0.76)}
+const PAD_DEFAULT := {&"LH": Vector2(0.11, 0.60), &"RH": Vector2(0.89, 0.60), &"LF": Vector2(0.11, 0.80), &"RF": Vector2(0.89, 0.80)}
 const PAD_TOP := 100.0
 static func pad_centers(size: Vector2, pad_pos: Dictionary, r: float, k: float) -> Dictionary:
 	var out := {}
