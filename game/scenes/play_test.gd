@@ -1065,7 +1065,7 @@ func _pause(manual := false) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if message_ticks > 0:
+	if message_ticks > 0 and route_preview == null:  # 미리보기가 끝난 뒤 안내가 제 시간만큼 보이게(0.84)
 		message_ticks -= 1
 	if not cam_view_ok(route, cam_yaw, cam_pitch, cam_y):  # 오르며 카메라 높이 벽 각이 바뀌어 벗어나면 처음 시점 쪽으로 천천히
 		cam_yaw *= 0.9
@@ -1476,7 +1476,7 @@ func _draw_hud(size: Vector2) -> void:
 			break  # 튜토리얼 중·개발 정보 꺼짐(기본)이면 시험 기록 줄을 숨긴다
 		draw_string(font, Vector2(size.x * 0.25, y), log_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * ui_k), Color(1, 1, 1, 0.6))
 		y -= 18 * ui_k
-	if message_ticks > 0:
+	if message_ticks > 0 and route_preview == null:  # 미리보기 중엔 아래 카드가 안내하고, 가운데 글자가 "탑"과 겹친다(0.84)
 		_outlined(Vector2(0, maxf(size.y * (0.36 if session.selecting or tutorial != null else 0.30), (_hud_bottom() + 70.0) * ui_k)), message, 34, size.x, Color("fff2c8"), Color(0, 0, 0, 0.75), true)
 	if not paused and not session.falling:
 		if _shows("balance"):
@@ -2410,6 +2410,10 @@ func _draw_preview_labels() -> void:
 		var p := w2s(route.slots[key].pos) + Vector2(0, -46 * ui_k)
 		_outlined(p - Vector2(60 * ui_k, 0), "탑", 30, 120 * ui_k, UI_SHOE, Color(0, 0, 0, 0.8), true)
 		break
+	for key in route.slots:
+		var lab := RouteDef.only_label(route.slots[key])
+		if lab != "":
+			_outlined(w2s(route.slots[key].pos) + Vector2(-50 * ui_k, 40 * ui_k), lab, 24, 100 * ui_k, Color.WHITE, Color(0, 0, 0, 0.8), true)
 
 
 ## 떨어지는 순간: 3D 낙하 인형 요청과 조언(원인 + 다음에 할 일)을 만든다.
@@ -2499,7 +2503,7 @@ func _draw_preview_title(a: float) -> void:
 	var head := ("%s  %s" % [route.grade, name]) if route.grade != "" else name
 	var sub := "벽 " + route.wall_desc()
 	sub += "  ·  탑까지 %.1fm" % _goal_height()
-	var w := minf(700.0 * ui_k, size.x * 0.5)
+	var w := minf(700.0 * ui_k, size.x - 60.0 * ui_k)  # 세로 화면: 반 너비면 벽 각도 줄이 잘렸다(0.84)
 	var box := Rect2(Vector2(size.x * 0.5 - w * 0.5, size.y - 170 * ui_k), Vector2(w, 150 * ui_k))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(UI_NIGHT, 0.9 * a)

@@ -8,6 +8,7 @@ extends Node2D
 ## 판은 그늘진 먼 산의 남색 반투명, 글자는 초크 흰색, 강조는 암벽화 노랑 하나(누를 다음 것·고른 것·얻은 메달에만).
 const NIGHT := Color("0d1620")
 const CHALK := Color("f6f2ea")
+const RED := Color("ff5a4a")
 const SHOE := Color("ffc93c")
 const HAIR := Color(0.965, 0.95, 0.92, 0.14)
 const CREAM := Color("f1d59a")   # 보조 정보(사암 밝은 면)
@@ -159,7 +160,7 @@ func _draw_modals(size: Vector2) -> void:
 	var r: RouteDef = game.index.route(wipe_ask)
 	draw_string(font_b, Vector2(x, p.position.y + 64 * k), "%s 기록을 지울까요?" % (_route_name(r) if r != null else wipe_ask), HORIZONTAL_ALIGNMENT_LEFT, tw, int(30 * k), CHALK)
 	draw_multiline_string(font, Vector2(x, p.position.y + 114 * k), "완등·점수·시간·고스트·추락 기록을 지워요.\n다음 등급이 다시 잠길 수 있어요.", HORIZONTAL_ALIGNMENT_LEFT, tw, int(21 * k), 4, Color.WHITE)
-	_button(Rect2(Vector2(p.get_center().x - 260 * k, p.end.y - 90 * k), Vector2(240, 64) * k), "지우기", "wipe_yes", wipe_ask, 24, true)
+	_button(Rect2(Vector2(p.get_center().x - 260 * k, p.end.y - 90 * k), Vector2(240, 64) * k), "지우기", "wipe_yes", wipe_ask, 24, true, true)
 	_button(Rect2(Vector2(p.get_center().x + 20 * k, p.end.y - 90 * k), Vector2(240, 64) * k), "취소", "wipe_no", "", 24)
 
 
@@ -944,7 +945,7 @@ func _draw_make(size: Vector2) -> void:
 		var by := r.end.y - 62 * k
 		_button(Rect2(Vector2(r.position.x + 16 * k, by), Vector2(bw, 48 * k)), "고치기", "edit", m.route_id, 20)
 		_button(Rect2(Vector2(r.position.x + 26 * k + bw, by), Vector2(bw, 48 * k)), "올라 보기", "play_mine", m.route_id, 20, true)
-		_button(Rect2(Vector2(r.position.x + 36 * k + bw * 2, by), Vector2(bw, 48 * k)), "지우기", "mine_delete_ask", m.route_id, 20)
+		_button(Rect2(Vector2(r.position.x + 36 * k + bw * 2, by), Vector2(bw, 48 * k)), "지우기", "mine_delete_ask", m.route_id, 20, false, true)
 	if make_msg != "":
 		_text(Vector2(x, size.y - 40 * k), make_msg, 19, Color(1, 0.75, 0.6))
 	if mine_delete != "":
@@ -954,7 +955,7 @@ func _draw_make(size: Vector2) -> void:
 		_shift_from = 0
 		_panel(box)
 		_text(box.position + Vector2(30, 60) * k, "지울까요? 되돌릴 수 없어요.", 24, Color.WHITE)
-		_button(Rect2(box.position + Vector2(30, 130) * k, Vector2(250, 60) * k), "지우기", "mine_delete_yes", mine_delete, 24, true)
+		_button(Rect2(box.position + Vector2(30, 130) * k, Vector2(250, 60) * k), "지우기", "mine_delete_yes", mine_delete, 24, true, true)
 		_button(Rect2(box.position + Vector2(320, 130) * k, Vector2(250, 60) * k), "그만두기", "mine_delete_no", "", 24)
 
 
@@ -1197,14 +1198,15 @@ func _baseline(r: Rect2, fs: int, f: Font) -> float:
 
 
 ## 버튼: 주(strong) = 비스듬히 기운 노란 블록 + 남색 굵은 글자, 보조 = 선 없는 슬레이트 블록 + 흰 글자.
-func _button(r: Rect2, text: String, action: String, arg: String, fs := 24, strong := false) -> void:
-	var sb := _box(SHOE if strong else Color(SLATE, 0.9), BLOCK_R * k)
+## red: 지우기처럼 되돌릴 수 없는 버튼(만들기 화면의 빨간 지우기와 같은 색, 0.84).
+func _button(r: Rect2, text: String, action: String, arg: String, fs := 24, strong := false, red := false) -> void:
+	var sb := _box(Color(RED, 0.9) if red else (SHOE if strong else Color(SLATE, 0.9)), BLOCK_R * k)
 	if strong:
 		sb.skew = Vector2(SKEW, 0)
 	draw_style_box(sb, r)
 	if text != "":
-		var f: Font = font_b if strong else font_m
-		draw_string(f, Vector2(r.position.x, _baseline(r, fs, f)), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(fs * k), NIGHT if strong else CHALK)
+		var f: Font = font_b if strong or red else font_m
+		draw_string(f, Vector2(r.position.x, _baseline(r, fs, f)), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(fs * k), Color.WHITE if red else (NIGHT if strong else CHALK))
 	_buttons.append({"rect": r, "action": action, "arg": arg})
 
 

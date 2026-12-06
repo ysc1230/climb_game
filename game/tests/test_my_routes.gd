@@ -58,3 +58,17 @@ func test_play_flow_custom() -> void:
 	runner.check(d.can_publish(flow.progress), "도움 없이 완등하면 올리기 조건 충족")
 	runner.check(flow.next_route_id(d.route_id) == "", "다음 문제 없음")
 	DirAccess.remove_absolute("user://test_my_routes_save.json")
+
+
+## 미리보기 "손만"·"발만"(0.84): 손 종류를 발만, 발판을 손만 쓰게 정하면 표시. 공용·발판·탑은 표시 없음.
+func test_only_label() -> void:
+	var d := _draft()
+	var c := d.place("crimp", 0.0, 1.0, "foot")
+	var p := d.place("pinch", 0.4, 1.0, "hand")
+	var j := d.place("jug", -0.4, 1.0, "any")
+	var r := d.build()
+	var lab := {}
+	for key in r.slots:
+		lab[key.get_slice("/", 1)] = RouteDef.only_label(r.slots[key])
+	runner.check(lab[c] == "발만" and lab[p] == "손만" and lab[j] == "", "크림프 발만·핀치 손만·저그 공용 %s" % [lab])
+	runner.check(lab.values().count("발만") == 1 and lab.values().count("손만") == 1, "발판·탑은 표시 없음 %s" % [lab])

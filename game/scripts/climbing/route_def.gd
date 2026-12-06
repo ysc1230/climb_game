@@ -330,6 +330,16 @@ static func _technique_exists(id: StringName) -> bool:
 	return _technique_ids.has(id)
 
 
+## 미리보기 표시(0.84): 손 종류인데 발만, 또는 발이 못 딛는 손만 칸이면 "발만"·"손만". 발판·볼륨·종류 없는 칸은 모양으로 보이니 "".
+static func only_label(slot: Dictionary) -> String:
+	var ht := String(slot.get("hold_type", ""))
+	if ht == "" or ht == "volume" or HoldTypes.is_foot(ht):
+		return ""
+	var hand: bool = slot.allowed.has(PoseSolver.LH) or slot.allowed.has(PoseSolver.RH)
+	var foot: bool = slot.allowed.has(PoseSolver.LF) or slot.allowed.has(PoseSolver.RF)
+	return "손만" if hand and not foot else ("발만" if foot and not hand else "")
+
+
 func _check_slot_for(limb: StringName, key: String, where: String) -> void:
 	if not slots.has(key):
 		errors.append("%s: 없는 슬롯 %s" % [where, key])

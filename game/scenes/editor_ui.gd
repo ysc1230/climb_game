@@ -1127,6 +1127,8 @@ func _draw_wall_overlay(_size: Vector2) -> void:
 			_outlined(c + Vector2(-60 * k, -r * 1.3), start_of[h.id], 18, 120 * k)
 		if h.role == "top":
 			_outlined(c + Vector2(-60 * k, -r * 1.6), "탑", 20, 120 * k)
+		elif h.role in ["hand", "foot"]:  # 공용이 아닌 홀드는 아래에 "손만"·"발만"(0.84)
+			_outlined(c + Vector2(-60 * k, r * 1.2 + 18 * k), "손만" if h.role == "hand" else "발만", 17, 120 * k)
 		if h.id == selected and h.role != "foot":
 			# 잡는 힘 방향(손이 버티는 쪽): rot 0 = 위
 			var tip: Vector2 = w2s.call(hp + HoldTypes.rotate(Vector2(0, 1), rot) * 0.16)
