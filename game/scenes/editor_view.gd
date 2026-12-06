@@ -173,3 +173,8 @@ func _update_camera() -> void:
 	camera.look_at(_eye_at, Vector3.UP)
 	camera.v_offset = -v_shift_px * zoom_h / maxf(get_viewport().get_visible_rect().size.y, 1.0)
 	camera.h_offset = -h_shift_px * zoom_h / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+
+
+## 만들기 화면은 늘 실내 암장(0.87): 야외 장면의 밝은 색이 반투명 판 뒤로 비쳐 글자가 덜 읽혔다.
+func scene_theme() -> int:
+	return HALL
