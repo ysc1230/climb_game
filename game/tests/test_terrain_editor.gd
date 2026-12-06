@@ -13,7 +13,7 @@ func _draft() -> RouteDraft:
 	for i in 4:
 		d.set_start([&"LH", &"RH", &"LF", &"RF"][i], ids[i])
 	for f in [[-0.2, 0.55], [0.2, 0.55], [-0.2, 0.95], [0.2, 0.95]]:
-		d.place("crimp", f[0], f[1], "foot", "L")
+		d.place("crimp", f[0], f[1], "any", "L")  # 공용: 봇이 손으로도 잠깐 잡는다(쓰임이 표시이던 때 만든 시험)
 	d.place("jug", 0.0, 2.1)
 	d.place("jug", 0.0, 2.55, "top")
 	return d

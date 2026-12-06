@@ -54,14 +54,23 @@ func test_top_is_one_hold_of_any_type() -> void:
 
 ## 2026-11-26 사용자 "손홀드 발홀드 탑이 기준이 아니라 홀드 종류가 기준이 된 후에 손 발 탑을 선택".
 func test_type_then_role() -> void:
+	# 2026-12-06 사용자 "공용 손 발 합손 탑 … default는 공용": 공용은 손발 모두, 손은 손만, 발은 발만
+	runner.check(RouteDraft.roles_for("crimp") == ["any", "hand", "foot", "top"] and RouteDraft.roles_for("foot_big") == ["any", "hand", "foot"], "쓰임: 공용·손·발(+탑) %s" % [RouteDraft.roles_for("foot_big")])
 	var d := _draft()
-	var f := d.place("jug", -0.6, 0.9, "foot")
+	var a := d.place("jug", -0.6, 0.9)
+	var h := d.place("jug", 0.0, 1.4, "hand")
+	var f := d.place("jug", 0.6, 0.9, "foot")
+	runner.check(d.hold(a).role == "any", "기본은 공용 %s" % [d.hold(a)])
 	var r := d.build()
-	var slot: Dictionary = r.slots.get("U_TEST/%s/foot_1" % f, {})
-	# 2026-11-26 사용자 "모든 홀드들이 손홀드이자 발홀드": 쓰임은 표시, 손발 모두
-	runner.check(r.errors.is_empty() and slot.has("hand_area") and slot.allowed.has(&"LH") and slot.allowed.has(&"LF"), "저그를 발로 놓아도 손발 모두 %s %s" % [r.errors, slot])
-	runner.check(d.set_start(&"LH", f), "발로 놓은 홀드에서도 손 시작")
-	runner.check(RouteDraft.roles_for("crimp") == ["hand", "foot", "top"] and RouteDraft.roles_for("foot_big") == ["foot", "hand"], "종류마다 쓰임(발판 기본은 발) %s" % [RouteDraft.roles_for("foot_big")])
+	var sa: Dictionary = r.slots.get("U_TEST/%s/hand_1" % a, {})
+	var sh: Dictionary = r.slots.get("U_TEST/%s/hand_1" % h, {})
+	var sf: Dictionary = r.slots.get("U_TEST/%s/foot_1" % f, {})
+	runner.check(r.errors.is_empty() and sa.allowed.has(&"LH") and sa.allowed.has(&"LF"), "공용: 손발 모두 %s %s" % [r.errors, sa])
+	runner.check(sh.allowed.has(&"LH") and not sh.allowed.has(&"LF"), "손: 손만 %s" % [sh])
+	runner.check(sf.allowed.has(&"LF") and not sf.allowed.has(&"LH"), "발: 발만 %s" % [sf])
+	runner.check(not d.set_start(&"LF", h) and not d.set_start(&"LH", f) and d.set_start(&"LH", h) and d.set_start(&"LF", f), "시작 자리도 쓰임대로")
+	d.set_role(a, "foot")
+	runner.check(d.hold(a).role == "foot" and not d.set_role(a, "top"), "놓은 홀드의 쓰임 바꾸기(탑은 안 됨) %s" % [d.hold(a)])
 
 
 ## 합손 켜기는 그 종류·크기가 될 때만, 크기를 바꿔 안 되면 꺼진다(2026-11-26 사용자 "홀드 크기에 따라 합손이 불가능한 경우").
@@ -100,7 +109,7 @@ func test_old_draft_roles() -> void:
 		{"id": "F02", "type": "foot_big", "x": 0.0, "y": 0.3}]}
 	var d := RouteDraft.from_dict(old)
 	runner.check(d.goal_hold().type == "jug" and d.goal_hold().size == "L" and d.goal_hold().role == "top", "예전 탑 → 큰 저그 탑 %s" % [d.goal_hold()])
-	runner.check(d.hold("H01").role == "hand" and not d.hold("H01").matchable and d.hold("F02").role == "foot", "손·발 쓰임, 안 되는 합손은 끔 %s" % [d.holds])
+	runner.check(d.hold("H01").role == "any" and not d.hold("H01").matchable and d.hold("F02").role == "any", "예전 손·발 쓰임은 공용(그때도 손발 모두 썼다), 안 되는 합손은 끔 %s" % [d.holds])
 
 
 func test_max_holds_and_undo() -> void:
@@ -368,10 +377,10 @@ func test_explorer_steep_overhang() -> void:
 	for i in 4:
 		d.set_start([&"LH", &"RH", &"LF", &"RF"][i], ids[i])
 	for f in [[-0.2, 0.55], [0.2, 0.55], [-0.2, 0.95], [0.2, 0.95]]:
-		d.place("crimp", f[0], f[1], "foot", "L")
+		d.place("crimp", f[0], f[1], "any", "L")
 	for y in [1.95, 2.4, 2.85, 3.3]:
-		d.place("jug", -0.3, y, "hand", "L")
-		d.place("jug", 0.3, y, "hand", "L")
+		d.place("jug", -0.3, y, "any", "L")  # 공용(이 시험은 쓰임이 표시이던 때 만듦: 발도 딛는다)
+		d.place("jug", 0.3, y, "any", "L")
 	d.place("jug", 0.0, 3.75, "top", "L")
 	d.set_wall(0, 0)
 	d.set_wall(2, 45)

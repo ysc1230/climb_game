@@ -26,8 +26,8 @@ const LIMB_NAMES := {&"LH": "왼손", &"RH": "오른손", &"LF": "왼발", &"RF"
 const TYPES := ["jug", "crimp", "sloper", "pinch", "pocket", "volume", "terrain"]  # terrain: 자연 암벽 지형(2026-11-29, 튀어나옴·들어감)  # volume: 볼륨(2026-11-28, 면에 홀드·모서리 잡기)
 const SHAPE_KO := {"box": "상자", "wedge": "삼각"}
 const THICK_KO := {0: "위", 90: "오른쪽", 180: "아래", 270: "왼쪽"}
-const ROLES := [["hand", "손으로"], ["foot", "발로"], ["top", "탑으로"]]
-const ROLE_KO := {"hand": "손", "foot": "발", "top": "탑"}
+const ROLES := [["any", "공용"], ["hand", "손"], ["foot", "발"], ["top", "탑"]]  # 2026-12-06 사용자 "공용 손 발 합손 탑 … default는 공용"
+const ROLE_KO := {"any": "공용", "hand": "손", "foot": "발", "top": "탑"}
 const SIZE_KO := {"S": "작게", "M": "보통", "L": "크게"}
 const ZOOM_FOCUS := 3.0   # 점검 창 [보기]: 이 높이(m)만 보이게 조금 다가간다
 const PICK_R := 0.13      # 홀드를 누른 것으로 보는 거리(m)
@@ -52,7 +52,7 @@ var draft: RouteDraft
 var tool := "edit"
 var start_limb: StringName = &"LH"
 var sel_type := "jug"
-var sel_role := "hand"    # 놓을 쓰임: hand | foot | top
+var sel_role := "any"     # 놓을 쓰임: any(공용) | hand | foot | top
 var sel_size := "M"       # 놓을 크기(2026-11-26 사용자 "홀드종류 먼저 선택 손 발 탑홀드 선택하고 크기 선택")
 var sel_shape := "box"    # 놓을 볼륨 모양
 var sel_kind := "bump"    # 놓을 지형: "bump" 튀어나옴 | "dent" 들어감(2026-11-29)
@@ -710,6 +710,8 @@ func _do(action: String, arg: String) -> void:
 			if RouteDraft.roles_for(sel_type).has(arg):
 				sel_role = arg
 				tool = "edit"
+				if draft.set_role(selected, arg):  # 고른 홀드가 있으면 그 홀드의 쓰임도
+					_changed()
 			else:
 				_say("%s 탑으로 못 써요. 합손 되는 홀드를 고르세요" % _eun(HoldTypes.name_ko(sel_type)))
 		"size" when not draft.volume(selected).is_empty():
@@ -877,7 +879,7 @@ func _check_items() -> Array:
 						miss.append(LIMB_NAMES[l])
 				out.append({"level": "block", "text": "[시작홀드 설정]에서 %s 자리를 정하세요." % "·".join(miss), "hold": ""})
 			RouteDraft.P_GOAL:
-				out.append({"level": "block", "text": "[탑으로]를 고르고 벽을 눌러 탑을 놓으세요.", "hold": ""})
+				out.append({"level": "block", "text": "[탑]을 고르고 벽을 눌러 탑을 놓으세요.", "hold": ""})
 			RouteDraft.P_POSE:
 				var fix := draft.start_fix()
 				if not fix.is_empty():
@@ -1194,7 +1196,7 @@ func _draw_panel(size: Vector2) -> void:
 			_button(Rect2(Vector2(x + i * (cw4 + 10 * k), ptop + 24 * k), Vector2(cw4, 46 * k)), LIMB_NAMES[l] + (" ✓" if draft.start[l] != "" else ""), "limb", String(l), 18, start_limb == l)
 		_wrap(Vector2(x, ptop + 100 * k), "손발을 고르고 벽의 홀드를 누르세요.", w, 17, DIM)
 		return
-	# 1) 홀드 종류 2) 쓰임(손으로·발로·탑으로): 종류가 먼저, 그 종류가 못 쓰는 쓰임은 흐리게
+	# 1) 홀드 종류 2) 쓰임(공용·손·발·탑): 종류가 먼저, 그 종류가 못 쓰는 쓰임은 흐리게
 	var y := ptop
 	_text(Vector2(x, y + 16 * k), "홀드 종류", 16, DIM)
 	y += 24 * k
@@ -1212,13 +1214,16 @@ func _draw_panel(size: Vector2) -> void:
 	_text(Vector2(x, y + 16 * k), "어떻게 쓸까요", 16, DIM)
 	y += 24 * k
 	var roles := RouteDraft.roles_for(sel_type)
-	for i in ROLES.size():
-		var ro: Array = ROLES[i]
-		_button(Rect2(Vector2(x + i * (cw4 + 10 * k), y), Vector2(cw4, 46 * k)), ro[1], "role", ro[0], 19, sel_role == ro[0] and tool == "edit", not roles.has(ro[0]))
 	var h := draft.hold(selected)
-	# 합손: 쓰임 줄 오른쪽 따로(고른 손 홀드에만, 켜면 노란 불)
-	_button(Rect2(Vector2(x + 3 * (cw4 + 10 * k), y), Vector2(cw4, 46 * k)), "합손", "match", "", 19, not h.is_empty() and h.matchable,
-		h.is_empty() or h.role == "top" or not HoldTypes.can_match(h.type, h.size))
+	var cw5 := (w - 40 * k) / 5.0
+	var cur_role: String = h.role if not h.is_empty() else sel_role
+	for i in ROLES.size():  # 공용·손·발·[합손]·탑
+		var ro: Array = ROLES[i]
+		var col := i + (1 if ro[0] == "top" else 0)
+		_button(Rect2(Vector2(x + col * (cw5 + 10 * k), y), Vector2(cw5, 46 * k)), ro[1], "role", ro[0], 19, cur_role == ro[0] and tool == "edit", not roles.has(ro[0]))
+	# 합손: 켜면 노란 불(고른 공용·손 홀드에만)
+	_button(Rect2(Vector2(x + 3 * (cw5 + 10 * k), y), Vector2(cw5, 46 * k)), "합손", "match", "", 19, not h.is_empty() and h.matchable,
+		h.is_empty() or h.role in ["top", "foot"] or not HoldTypes.can_match(h.type, h.size))
 	y += 56 * k
 	# 3) 크기: 놓을 크기, 고른 홀드가 있으면 그 홀드의 크기(누르면 둘 다)
 	_text(Vector2(x, y + 16 * k), "크기", 16, DIM)
@@ -1479,7 +1484,7 @@ func _tut_place_ok(w: Vector2) -> bool:
 	if not tut.mark_strict():
 		return true
 	if sel_role != tut.place_kind():
-		_say("먼저 오른쪽 %s를 누르세요" % ("[크림프]와 [발로]" if tut.place_kind() == "foot" else "[저그]와 [손으로]"))
+		_say("먼저 오른쪽 %s를 누르세요" % ("[크림프]와 [발]" if tut.place_kind() == "foot" else "[저그]와 [손]"))
 		return false
 	if w.distance_to(tut.mark(draft)) > EditorTutorial.MARK_R:
 		_say("노란 원 안을 누르세요")

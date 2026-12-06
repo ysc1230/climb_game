@@ -32,7 +32,7 @@ var route_id := ""
 var name := ""
 var grade := "V0"
 var version := 1
-var holds: Array = []             # [{id, type, size, rot, x, y, matchable, role}] role: "hand" | "foot" | "top"(하나)
+var holds: Array = []             # [{id, type, size, rot, x, y, matchable, role}] role: "any"(공용) | "hand"(손만) | "foot"(발만) | "top"(하나)
 var start := {&"LH": "", &"RH": "", &"LF": "", &"RF": ""}  # limb → 홀드 id
 ## 벽 각도 구간 [{from_y: m, deg}] from_y 오름차순, 첫 구간 0m. deg = 오버행(땅 기준: 0 수직, 90 천장, − 뒤로 누움. 플레이의 wall_sections와 같음),
 ## 화면에는 180 − deg(2026-11-25 사용자 "최소 단위 1m와 1도, 횟수 제한 없음", 2026-11-26 "90도부터 300도까지 … 땅 기준").
@@ -127,12 +127,12 @@ static func is_hand_hold(h: Dictionary) -> bool:
 	return h.get("role", "hand") != "foot"
 
 
-## 종류가 쓰일 수 있는 쓰임(2026-11-26 사용자 "홀드 종류가 기준이 된 후에 손 발 탑을 선택"): 어느 종류든 손·발
-## ("모든 홀드들이 손홀드이자 발홀드": 쓰임은 표시이고 손발 모두 쓴다), 합손 되는 크기가 있으면 탑도. 첫째가 기본 쓰임.
+## 종류가 쓰일 수 있는 쓰임: 공용(손발 모두, 기본)·손만·발만(2026-12-06 사용자 "공용 손 발 합손 탑 … default는 공용"),
+## 합손 되는 크기가 있으면 탑도. 첫째가 기본 쓰임.
 static func roles_for(type: String) -> Array:
 	if not HoldTypes.has(type) or type == "goal":
 		return []
-	var out := ["foot", "hand"] if HoldTypes.is_foot(type) else ["hand", "foot"]
+	var out := ["any", "hand", "foot"]
 	if HoldTypes.SIZES.any(func(sz): return HoldTypes.can_match(type, sz)):
 		out.append("top")
 	return out
@@ -177,7 +177,7 @@ func place(type: String, x: float, y: float, role := "", size := "M", rot := 0) 
 	if holds.size() >= MAX_HOLDS:
 		return ""
 	_push()
-	var id := "G01" if role == "top" else "%s%02d" % ["F" if role == "foot" else "H", _next]
+	var id := "G01" if role == "top" else "%s%02d" % ["F" if _foot_named({"role": role, "type": type}) else "H", _next]
 	if role != "top":
 		_next += 1
 	holds.append({"id": id, "type": type, "size": size, "rot": _snap_rot(rot), "x": _sx(x), "y": _sy(y), "matchable": role == "top", "role": role})
@@ -217,9 +217,24 @@ func set_size(id: String, size: String) -> void:
 
 
 ## 합손 켜기·끄기: 탑이 아니고 그 종류·크기가 될 때만 켠다(탑은 늘 합손).
+## 놓은 홀드의 쓰임을 공용·손·발 사이에서 바꾼다(탑은 따로). 시작 자리가 새 쓰임에 안 맞으면 비운다.
+func set_role(id: String, role: String) -> bool:
+	var h := hold(id)
+	if h.is_empty() or h.role not in ["any", "hand", "foot"] or role not in ["any", "hand", "foot"]:
+		return false
+	_push()
+	h.role = role
+	if role == "foot":
+		h.matchable = false
+	for l in start:
+		if start[l] == id and ((PoseSolver.is_hand(l) and role == "foot") or (not PoseSolver.is_hand(l) and role == "hand")):
+			start[l] = ""
+	return true
+
+
 func set_matchable(id: String, on: bool) -> void:
 	var h := hold(id)
-	if h.is_empty() or h.role == "top" or (on and not HoldTypes.can_match(h.type, h.size)):
+	if h.is_empty() or h.role in ["top", "foot"] or (on and not HoldTypes.can_match(h.type, h.size)):
 		return
 	_push()
 	h.matchable = on
@@ -290,8 +305,8 @@ func set_start(limb: StringName, id: String) -> bool:
 	if h.is_empty() or h.role == "top" or id == top_edge:
 		return false
 	var hand := PoseSolver.is_hand(limb)
-	if (hand and h.role == "face") or (not hand and h.get("no_feet", false)):
-		return false  # 볼륨 면은 발만, 아래 모서리는 손만
+	if (hand and h.role in ["face", "foot"]) or (not hand and (h.get("no_feet", false) or h.role == "hand")):
+		return false  # 볼륨 면·발 홀드는 발만, 아래 모서리·손 홀드는 손만
 	_push()
 	for l in start:
 		if start[l] == id:
@@ -503,7 +518,12 @@ static func _snap_rot(deg: int) -> int:
 func _key(h: Dictionary) -> String:
 	if h.get("role", "") in ["edge", "face"]:
 		return "%s/%s" % [route_id, h.id]
-	return "%s/%s/%s" % [route_id, h.id, "foot_1" if h.role == "foot" else "hand_1"]
+	return "%s/%s/%s" % [route_id, h.id, "foot_1" if _foot_named(h) else "hand_1"]
+
+
+## 발 이름(F…·칸 foot_1): 발 쓰임, 또는 공용인 발판 종류(0.82까지 발판 종류의 기본 쓰임이 발이라 같은 이름을 지킨다).
+static func _foot_named(h: Dictionary) -> bool:
+	return h.role == "foot" or (h.role == "any" and HoldTypes.is_foot(h.type))
 
 
 ## 일반 문제와 같은 형식(mode "custom", schema). pelvis: 시작 골반(비우면 start_pose()로 계산).
@@ -513,11 +533,14 @@ func to_route_dict(pelvis := Vector2.INF, angle := 0.0) -> Dictionary:
 	for h in holds:
 		var foot: bool = h.role == "foot"
 		# 손발 모두 쓴다(발은 RouteDef가 손 칸에 더함). 발 쓰임은 칸 이름만 foot_1
-		var s := {"slot_id": "foot_1" if foot else "hand_1", "pos": [h.x, h.y], "allowed": ["LH", "RH"],
+		# 공용: 손 칸(발은 RouteDef가 더함), 손: 발을 막음(no_feet), 발: 발 칸만
+		var s := {"slot_id": "foot_1" if _foot_named(h) else "hand_1", "pos": [h.x, h.y], "allowed": ["LF", "RF"] if foot else ["LH", "RH"],
 			"hold_type": h.type, "size": h.size, "rot_deg": h.rot}
+		if h.role == "hand":
+			s["no_feet"] = true
 		if h.role == "top":  # 탑 하나: 두 손이 같은 칸을 잡으면 완등(합손 칸)
 			goal_slots.append(_key(h))
-		if h.matchable:
+		if h.matchable and not foot:
 			s["hand_area"] = {"matchable": true}
 		hs.append({"hold_id": h.id, "slots": [s]})
 	if top_edge != "" and not hold(top_edge).is_empty():
@@ -552,7 +575,7 @@ func to_route_dict(pelvis := Vector2.INF, angle := 0.0) -> Dictionary:
 	# 두 시작 발이 바닥 가까이(발판 높이 ≤ 0.15m)면 바닥 받침(일반 문제의 시작 발판과 같음)
 	var lf := hold(start[&"LF"])
 	var rf := hold(start[&"RF"])
-	if not lf.is_empty() and not rf.is_empty() and lf.role == "foot" and rf.role == "foot" and lf.y <= 0.15 and rf.y <= 0.15:
+	if not lf.is_empty() and not rf.is_empty() and lf.role in ["any", "foot"] and rf.role in ["any", "foot"] and lf.y <= 0.15 and rf.y <= 0.15:
 		d.platforms = [{"platform_id": "P00", "foot_slot_keys": [_key(lf), _key(rf)], "top_y": 0.1,
 			"x_range": [snappedf(minf(lf.x, rf.x) - 0.35, 0.01), snappedf(maxf(lf.x, rf.x) + 0.35, 0.01)]}]
 	return d
@@ -844,7 +867,7 @@ func to_dict() -> Dictionary:
 	for l in start:
 		st[String(l)] = start[l]
 	return {"schema": SCHEMA, "route_id": route_id, "name": name, "grade": grade, "version": version, "holds": holds.duplicate(true), "start": st, "next": _next,
-		"walls": walls.duplicate(true), "volumes": volumes.duplicate(true), "terrain": terrain.duplicate(true), "top_edge": top_edge}
+		"walls": walls.duplicate(true), "volumes": volumes.duplicate(true), "terrain": terrain.duplicate(true), "top_edge": top_edge, "roles": 2}
 
 
 static func from_dict(d: Dictionary) -> RouteDraft:
@@ -859,7 +882,9 @@ static func from_dict(d: Dictionary) -> RouteDraft:
 			continue
 		var t := str(h.type)
 		var size := str(h.get("size", "M"))
-		var role := str(h.get("role", "foot" if HoldTypes.is_foot(t) else "hand"))
+		var role := str(h.get("role", "any"))
+		if int(d.get("roles", 1)) < 2 and role in ["hand", "foot"]:
+			role = "any"  # 0.82까지 손·발 쓰임은 표시였고 손발 모두 썼다
 		if t == "goal":  # 0.37까지의 탑
 			t = "jug"
 			size = "L"

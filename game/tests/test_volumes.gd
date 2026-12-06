@@ -73,7 +73,7 @@ func test_edges_climbable() -> void:
 	var d := _draft()
 	d.place_volume("box", 0.0, 2.1, "M")  # 1.85~2.35m, 모서리: 위 2.35·아래 1.85·옆 ±0.25(2.1)
 	for f in [[-0.2, 0.55], [0.2, 0.55], [-0.2, 0.95], [0.2, 0.95]]:
-		d.place("crimp", f[0], f[1], "foot", "L")
+		d.place("crimp", f[0], f[1], "any", "L")  # 공용(쓰임이 표시이던 때 만든 시험)
 	d.place("jug", 0.0, 2.7, "top")
 	var r := d.build()
 	var ex := PathExplorer.explore(r, {}, false, 15000)
@@ -106,7 +106,7 @@ func test_body_stays_out_of_volume() -> void:
 	var d := _draft()
 	var vid := d.place_volume("box", 0.0, 2.1, "M")
 	for f in [[-0.2, 0.55], [0.2, 0.55], [-0.2, 0.95], [0.2, 0.95]]:
-		d.place("crimp", f[0], f[1], "foot", "L")
+		d.place("crimp", f[0], f[1], "any", "L")  # 공용(쓰임이 표시이던 때 만든 시험)
 	d.place("jug", 0.0, 2.7, "top")
 	var r := d.build()
 	var v := d.volume(vid)
@@ -258,7 +258,7 @@ func test_editor_picks_volume_slots() -> void:
 func test_bot_with_volumes() -> void:
 	var d := _draft()
 	for f in [[-0.2, 0.55], [0.2, 0.55], [-0.2, 0.95], [0.2, 0.95]]:
-		d.place("crimp", f[0], f[1], "foot", "L")
+		d.place("crimp", f[0], f[1], "any", "L")  # 공용(쓰임이 표시이던 때 만든 시험)
 	d.holds = d.holds.filter(func(h): return h.role != "top")
 	d.place_volume("box", 0.0, 2.05, "M")
 	d.place_volume("wedge", -0.6, 2.6, "M", 0)
