@@ -226,7 +226,7 @@ const SHADOW_OPACITY := 0.22
 
 func _build_environment() -> void:
 	var env := Environment.new()
-	# 주변 배경(0.87): 하늘 셰이더(scenery.gdshader)가 문제마다 고른 장면을 그린다. 빛·주변광은 그대로(캐릭터 색 유지).
+	# 주변 배경(0.87): 하늘 셰이더(scenery.gdshader)가 문제마다 고른 장면을 그린다. 해·주변광 색도 장면대로(0.88, 세기는 그대로).
 	var sky_m := ShaderMaterial.new()
 	sky_m.shader = preload("res://art/shaders/scenery.gdshader")
 	sky_m.set_shader_parameter("theme", scene_theme())
@@ -235,7 +235,7 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.ambient_light_color = Color("7a5c50")
+	env.ambient_light_color = SCENES[scene_theme()].amb
 	env.ambient_light_energy = 0.65
 	env.fog_enabled = true
 	env.fog_light_color = SCENES[scene_theme()].horizon  # 먼 땅이 지평선 색으로 녹아 하늘과 이어진다
@@ -245,7 +245,7 @@ func _build_environment() -> void:
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("f0d6c2")
+	sun.light_color = SCENES[scene_theme()].sun
 	sun.light_energy = 1.05
 	sun.shadow_enabled = true
 	# 2026-11-23 사용자 "홀드가 안 보여, 그림자를 엄청 연하게": 홀드·볼륨·몸 그림자가 벽의 다른 홀드를 덮었다.
@@ -269,21 +269,25 @@ static func wall_half_width(slots: Dictionary) -> float:
 
 
 ## 주변 장면(0.87, 사용자 "주변은 야외거나 실내이거나 등등 다양하게"). scenery.gdshader theme 번호 순서.
-## horizon: 안개 색(= 셰이더 지평선 색), ground: 땅판 색.
+## horizon: 안개 색(= 셰이더 지평선 색), ground: 땅판 색, sun·amb: 해·주변광 색(0.88: 노을·밤인데 한낮 빛이라 합성처럼 보였다).
 const SCENES := [
-	{"name": "산골짜기", "horizon": Color(0.78, 0.88, 0.96), "ground": Color("6f9150")},
-	{"name": "노을 협곡", "horizon": Color(1.0, 0.78, 0.52), "ground": Color("b5744a")},
-	{"name": "밤 도시", "horizon": Color(0.16, 0.18, 0.34), "ground": Color("23252e")},
-	{"name": "설산", "horizon": Color(0.86, 0.91, 0.96), "ground": Color("e3e9f0")},
-	{"name": "실내 암장", "horizon": Color(0.20, 0.19, 0.19), "ground": Color("3b3632")},
+	{"name": "산골짜기", "horizon": Color(0.78, 0.88, 0.96), "ground": Color("6f9150"), "sun": Color("fff0dc"), "amb": Color("6f6a70")},
+	{"name": "노을 협곡", "horizon": Color(1.0, 0.78, 0.52), "ground": Color("b5744a"), "sun": Color("ffbb8e"), "amb": Color("7a5058")},
+	{"name": "옥상 야경", "horizon": Color(0.16, 0.18, 0.34), "ground": Color("2b2d36"), "sun": Color("ccd4ff"), "amb": Color("4e5274")},
+	{"name": "설산", "horizon": Color(0.86, 0.91, 0.96), "ground": Color("cfd8e2"), "sun": Color("fffaf2"), "amb": Color("6c7486")},
+	{"name": "실내 암장", "horizon": Color(0.20, 0.19, 0.19), "ground": Color("3b3632"), "sun": Color("f0d6c2"), "amb": Color("7a5c50")},
+	{"name": "창고 암장", "horizon": Color(0.80, 0.80, 0.79), "ground": Color("8c8378"), "sun": Color("fff2e2"), "amb": Color("75706c")},
 ]
+## 0.88: 합판 벽이 설산·협곡 한가운데 혼자 서 있으면 어색해 벽 종류에 맞는 곳만.
+const OUTDOOR := [0, 1, 3]  # 자연 암벽: 산골짜기·노을 협곡·설산
+const INDOOR := [4, 5, 2]   # 합판 벽: 실내 암장·창고 암장·옥상 야경
 const HALL := 4
 
 
-## 문제마다 정해지는 장면(문제 번호로, 매번 같다). 자연 암벽은 야외만.
+## 문제마다 정해지는 장면(문제 번호로, 매번 같다).
 func scene_theme() -> int:
-	var h := absi(hash(str(logic.route.route_id)))
-	return h % HALL if logic.route.wall_style == "rock" else h % SCENES.size()
+	var pool: Array = OUTDOOR if logic.route.wall_style == "rock" else INDOOR
+	return pool[absi(hash(str(logic.route.route_id))) % pool.size()]
 
 
 const WALL_PLY := Color("c27a52")   # 합판 판넬(참고 그림의 주황 합판, 0.20까지)
@@ -296,7 +300,8 @@ const STYLES := {
 	"gym": {"wall": Color("c4c9cf"), "wall_shade": Color("6f7680"),
 		"volumes": [Color("3f444c"), Color("5f7790"), Color("4b5566")], "bolt": Color("3a352f"), "room": Color("3a3633"),
 		"bg": Color("2a2725"), "fog": Color("b9ada0"),
-		"mat": Color("2f4f8f"), "floor": Color("3b3632"), "trim": Color("2a2725"), "mural": true},
+		"mat": Color("2f4f8f"), "floor": Color("3b3632"), "trim": Color("2a2725"), "mural": true,
+		"side": Color("4a505a"), "side_shade": Color("2a2e35")},
 	"rock": {"wall": Color("847f7a"), "wall_shade": Color("47433f"),
 		"volumes": [Color("847f7a")], "bolt": Color("15181c"), "room": Color("9cc0e2"), "mat": Color("3d4f6e"),
 		"bg": Color("9cc0e2"), "fog": Color("b8cde0"), "ground": Color("6b6152")},
@@ -344,8 +349,10 @@ func _build_wall() -> void:
 	var mat_col: Color = st.get("mat", MAT_GRAY)
 	var mat_m := _toon(mat_col, mat_col.darkened(0.45))
 	mat_m.set_shader_parameter("mat_pattern", true)
-	var mat := _mesh(_box(Vector3(9.0, 0.25, 4.0)), mat_m, true)
-	mat.position = Vector3(0, MAT_TOP_Y - 0.125, 1.6)
+	# 자연 암벽은 땅에 깐 패드 크기(0.88: 큰 남색 판이 들판 위에 떠 보였다). 땅을 매트 윗면 가까이 올려 낙하 인형이 패드 밖에서도 뜨지 않는다.
+	var rock: bool = logic.route.wall_style == "rock"
+	var mat := _mesh(_box(Vector3(3.6, 0.25, 2.4) if rock else Vector3(9.0, 0.25, 4.0)), mat_m, true)
+	mat.position = Vector3(0, MAT_TOP_Y - 0.125, 1.0 if rock else 1.6)
 	add_child(mat)
 	# 땅판(0.87): 방 상자·옆벽 대신 장면의 땅이 지평선까지(안개로 하늘과 이어짐)
 	var gcol: Color = SCENES[scene_theme()].ground
@@ -354,7 +361,7 @@ func _build_wall() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(700, 700)
 	var ground := _mesh(plane, gm, false)
-	ground.position = Vector3(0, MAT_TOP_Y - 0.24, 0)
+	ground.position = Vector3(0, MAT_TOP_Y - (0.04 if rock else 0.24), 0)
 	add_child(ground)
 	_build_pillar(edge, top, st)
 	# 만든 문제의 볼륨(2026-11-28): 잡고 딛는 덩어리. 장식 볼륨과 달리 벽 안에 놓인다
@@ -364,79 +371,76 @@ func _build_wall() -> void:
 	# 장식 볼륨(가장자리 상자·삼각)은 없앴다(2026-11-29 사용자: 홀드를 옮기거나 벽을 늘릴 때마다 생겨 볼륨과 헷갈림)
 
 
-## 기둥(0.87, 사용자 "지금 오르는 것만 기둥처럼" → 육각기둥 → "너무 굴곡져, 각지지 않게"): 둥근 탑.
-## 가로 단면 = 평평한 앞면(문제 벽, 홀드는 여기만) → 둥근 앞 모서리(반지름 PILLAR_ROUND) → 뒤는 반원. 꺾이는 곳이 없다.
-## 높이마다 단면은 수평이고, 앞면이 기우는 만큼 앞뒤로 밀린다(굽히면 뒤가 꺾이는 곳에서 접힘). 법선을 단면 방향으로 줘 매끄럽게 칠한다.
-## 둘레에도 같은 판넬·벽화(UV = 둘레 거리, s). 판정 없음. 옆벽·방 상자는 없앴다.
-const PILLAR_ROUND := 0.4
-
-
+## 기둥(0.88): 몸통은 똑바로 선 상자(뒤 모서리만 둥글게), 문제 벽(앞면)만 몸통에서 튀어나온다. 옆에서 보면 쐐기.
+## 0.87 둥근 탑은 단면이 벽 각도만큼 밀려 탑 전체가 기울고 휘어 보였다(사용자 "아무리 봐도 이상해").
+## 몸통 앞면 = 문제 벽에서 가장 뒤쪽 높이의 z. 벽과 몸통 사이는 양옆 쐐기 판과 윗면 뚜껑이 막는다.
+## 실내 벽은 무늬 없는 구조물 색(오르는 면만 벽화·홀드), 자연 암벽은 바위 무늬의 더 깊고 둥근 바위 덩어리. 판정 없음.
 func _build_pillar(edge: float, top: float, st: Dictionary) -> void:
+	var rock: bool = logic.route.wall_style == "rock"
 	var rows := strip_rows(fold, -0.6, top, 0.15)
-	var rc := PILLAR_ROUND
-	var big := edge + rc
-	# 둘레 점 [가로 x, 앞면에서 뒤로 잰 깊이 d, 바깥 법선(x, d)]: 앞면 왼쪽 끝 → 뒤로 돌아 → 앞면 오른쪽 끝
-	var ring: Array = []
+	var zf := INF
+	for r in rows:
+		zf = minf(zf, fold.point(Vector3(0, r, -0.02)).z)
+	var y0 := MAT_TOP_Y - 0.3
+	var ft := fold.point(Vector3(0, top, -0.02))
+	var depth := 2.2 if rock else 1.2
+	var rc := 0.9 if rock else 0.3
+	var side := SurfaceTool.new()
+	side.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# 양옆 쐐기: 문제 벽 가장자리 → 몸통 앞면
+	for x in [edge, -edge]:
+		var n := Vector3(signf(x), 0, 0)
+		for j in rows.size() - 1:
+			var a := fold.point(Vector3(x, rows[j], -0.02))
+			var b := fold.point(Vector3(x, rows[j + 1], -0.02))
+			_quad2(side, [a, Vector3(x, a.y, zf), Vector3(x, b.y, zf), b], [n, n, n, n],
+				[Vector2(a.z, a.y), Vector2(zf, a.y), Vector2(zf, b.y), Vector2(b.z, b.y)])
+	# 몸통 둘레(앞은 문제 벽이 막아 열어 둔다): [가로 x, 앞면에서 뒤로 잰 깊이, 바깥 법선]
+	var ring: Array = [[Vector2(-edge, 0), Vector2(-1, 0)]]
 	for i in 7:
 		var t := PI * 0.5 * i / 6.0
-		ring.append([Vector2(-edge - rc * sin(t), rc - rc * cos(t)), Vector2(-sin(t), -cos(t))])
-	for i in range(1, 33):
-		var u := PI * i / 32.0
-		ring.append([Vector2(-big * cos(u), rc + big * sin(u)), Vector2(-cos(u), sin(u))])
-	for i in range(5, -1, -1):
+		ring.append([Vector2(-edge + rc - rc * cos(t), depth - rc + rc * sin(t)), Vector2(-cos(t), sin(t))])
+	for i in 7:
 		var t := PI * 0.5 * i / 6.0
-		ring.append([Vector2(edge + rc * sin(t), rc - rc * cos(t)), Vector2(sin(t), -cos(t))])
-	var at := func(v: Vector2, r: float) -> Vector3:
-		var f := fold.point(Vector3(0, r, -0.02))
-		return Vector3(v.x, f.y, f.z - v.y)
-	var mesh := SurfaceTool.new()
-	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var u0 := 3.0 * edge  # 앞면 UV(_fold_strip: 오른쪽 edge → 왼쪽 3·edge)에 이어서
+		ring.append([Vector2(edge - rc + rc * sin(t), depth - rc + rc * cos(t)), Vector2(sin(t), cos(t))])
+	ring.append([Vector2(edge, 0), Vector2(1, 0)])
+	var u := 0.0
 	for i in ring.size() - 1:
 		var pa: Vector2 = ring[i][0]
 		var pb: Vector2 = ring[i + 1][0]
-		var u1 := u0 + pa.distance_to(pb)
 		var na := Vector3(ring[i][1].x, 0, -ring[i][1].y)
 		var nb := Vector3(ring[i + 1][1].x, 0, -ring[i + 1][1].y)
-		for j in rows.size() - 1:
-			var q := [at.call(pa, rows[j]), at.call(pb, rows[j]), at.call(pb, rows[j + 1]), at.call(pa, rows[j + 1])]
-			var uv := [Vector2(u0, rows[j]), Vector2(u1, rows[j]), Vector2(u1, rows[j + 1]), Vector2(u0, rows[j + 1])]
-			var nn := [na, nb, nb, na]
-			for k in [0, 1, 2, 0, 2, 3]:
-				mesh.set_normal(nn[k])
-				mesh.set_uv(uv[k])
-				mesh.add_vertex(q[k])
-			for k in [0, 2, 1, 0, 3, 2]:  # 반대 감김도(어느 쪽이 앞면이든 보이게), 법선은 반대로
-				mesh.set_normal(-nn[k])
-				mesh.set_uv(uv[k])
-				mesh.add_vertex(q[k])
-		u0 = u1
-	mesh.generate_tangents()
-	wall_root.add_child(_mesh(mesh.commit(), _wall_mat(st.wall, st.wall_shade), true))
-	# 윗면 뚜껑
+		var u1 := u + pa.distance_to(pb)
+		_quad2(side, [Vector3(pa.x, y0, zf - pa.y), Vector3(pb.x, y0, zf - pb.y), Vector3(pb.x, ft.y, zf - pb.y), Vector3(pa.x, ft.y, zf - pa.y)],
+			[na, nb, nb, na], [Vector2(u, y0), Vector2(u1, y0), Vector2(u1, ft.y), Vector2(u, ft.y)])
+		u = u1
+	side.generate_tangents()
+	wall_root.add_child(_mesh(side.commit(), _wall_mat(st.wall, st.wall_shade) if rock else _toon(st.side, st.side_shade), true))
+	# 윗면 뚜껑: 문제 벽 윗날 ~ 몸통 앞면, 몸통 윗면
 	var cap := SurfaceTool.new()
 	cap.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c: Vector3 = at.call(Vector2(0, rc), top)
+	var up := [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
+	var q := [Vector3(edge, ft.y, ft.z), Vector3(-edge, ft.y, ft.z), Vector3(-edge, ft.y, zf), Vector3(edge, ft.y, zf)]
+	_quad2(cap, q, up, [Vector2(q[0].x, q[0].z), Vector2(q[1].x, q[1].z), Vector2(q[2].x, q[2].z), Vector2(q[3].x, q[3].z)])
+	var c := Vector3(0, ft.y, zf - depth * 0.5)
 	for i in ring.size():
-		var a: Vector3 = at.call(ring[i][0], top)
-		var b: Vector3 = at.call(ring[(i + 1) % ring.size()][0], top)
-		for v in [c, a, b, c, b, a]:
-			cap.add_vertex(v)
-	cap.generate_normals()
-	wall_root.add_child(_mesh(cap.commit(), _wall_mat(st.wall, st.wall_shade) if logic.route.wall_style == "rock" else _toon(st.trim, st.trim), true))
+		var pa: Vector2 = ring[i][0]
+		var pb: Vector2 = ring[(i + 1) % ring.size()][0]
+		var tri := [c, Vector3(pa.x, ft.y, zf - pa.y), Vector3(pb.x, ft.y, zf - pb.y), c]
+		_quad2(cap, tri, up, [Vector2(c.x, c.z), Vector2(pa.x, -pa.y), Vector2(pb.x, -pb.y), Vector2(c.x, c.z)])
+	cap.generate_tangents()
+	wall_root.add_child(_mesh(cap.commit(), _wall_mat(st.wall, st.wall_shade) if rock else _toon(st.trim, st.trim), true))
 
 
-## 격자 메시: pos(x, r)를 xs(오른쪽 → 왼쪽) × rows(아래 → 위)로. _fold_strip과 같은 감김(앞면이 방 쪽).
-func _grid(pos: Callable, xs: Array, rows, two_sided := false) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in rows.size() - 1:
-		for j in xs.size() - 1:
-			var q := [pos.call(xs[j], rows[i]), pos.call(xs[j + 1], rows[i]), pos.call(xs[j + 1], rows[i + 1]), pos.call(xs[j], rows[i + 1])]
-			for k in ([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2] if two_sided else [0, 1, 2, 0, 2, 3]):  # 양면: 기둥 면은 감김을 따지지 않는다
-				st.add_vertex(q[k])
-	st.generate_normals()
-	return st.commit()
+## 양면 사각형(q 4점, 점마다 바깥 법선 n): 어느 쪽에서 보이든 보이는 쪽을 향한 법선으로 칠한다.
+static func _quad2(st: SurfaceTool, q: Array, n: Array, uv: Array) -> void:
+	for tri in [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]]:
+		var seen := -((q[tri[1]] - q[tri[0]]) as Vector3).cross(q[tri[2]] - q[tri[0]])  # Godot 앞면 = 시계 방향 감김
+		for k in tri:
+			var nk: Vector3 = n[k]
+			st.set_normal(nk if nk.dot(seen) >= 0.0 else -nk)
+			st.set_uv(uv[k])
+			st.add_vertex(q[k])
 
 
 func _box(size: Vector3) -> BoxMesh:

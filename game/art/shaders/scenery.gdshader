@@ -1,6 +1,6 @@
 shader_type sky;
 // 주변 배경(0.87, 사용자 "지금 오르는 것만 기둥처럼, 주변은 야외·실내 등 다양하게 예쁘게"). 그림 파일 없이 방향만으로 그린다.
-// theme: 0 맑은 산골짜기, 1 노을 협곡, 2 밤 도시, 3 눈 덮인 산, 4 실내 대형 암장.
+// theme: 0 맑은 산골짜기, 1 노을 협곡, 2 옥상 야경(밤 도시), 3 눈 덮인 산, 4 실내 대형 암장, 5 창고형 낮 암장.
 // 앞(−z)이 벽 쪽. 땅(지평선 아래)은 3D 땅판이 덮고, 안개 색 = 지평선 색이라 이어진다.
 uniform int theme = 0;
 
@@ -94,6 +94,31 @@ void sky() {
 		float far = 0.015 + 0.06 * ridge(a, 10.0, 2.0);  // 먼 산
 		if (e < far && e >= bh) {
 			c = vec3(0.10, 0.11, 0.22);
+		}
+	} else if (theme == 5) {
+		// 창고형 낮 암장(0.88): 밝은 천장의 긴 채광창·철골 보, 아래는 파스텔 벽과 큰 창(바깥 하늘)
+		c = vec3(0.74, 0.74, 0.73);
+		if (e > 0.12) {
+			vec2 p = d.xz / e * 24.0;
+			c = mix(c, vec3(0.90, 0.95, 1.0), step(0.62, fract(p.y / 9.0)));  // 채광창 줄
+			c = mix(c, vec3(0.45, 0.46, 0.48), step(0.94, fract(p.x / 5.0)));  // 철골 보
+			c += vec3(0.04) * smoothstep(0.12, 0.6, e);
+		} else {
+			float panel = floor(a * 14.0);
+			float hp = hash(vec2(panel, 5.0));
+			float wt = 0.07 + 0.03 * hash(vec2(panel, 9.0));
+			if (hp < 0.35) {  // 큰 창: 바깥 하늘과 창살
+				c = mix(vec3(0.80, 0.88, 0.96), vec3(0.55, 0.74, 0.94), smoothstep(0.0, 0.12, e));
+				float bar = step(0.9, fract(a * 42.0)) + step(0.9, fract(e * 40.0));
+				c = mix(c, vec3(0.35, 0.37, 0.40), clamp(bar, 0.0, 1.0));
+			} else if (e < wt) {  // 먼 벽(파스텔 판에 홀드 점)
+				c = hp < 0.55 ? vec3(0.82, 0.61, 0.53) : (hp < 0.75 ? vec3(0.53, 0.68, 0.77) : vec3(0.83, 0.75, 0.51));
+				vec2 h = vec2(a * 420.0, e * 420.0);
+				float dot_on = step(0.86, hash(floor(h))) * (1.0 - smoothstep(0.18, 0.32, length(fract(h) - 0.5)));
+				vec3 hc = vec3(hash(floor(h) + 1.0), hash(floor(h) + 2.0), hash(floor(h) + 3.0));
+				c = mix(c, hc * 0.6 + 0.15, dot_on);
+				c *= 1.0 - 0.25 * step(0.95, fract(a * 14.0));
+			}
 		}
 	} else {
 		// 실내 대형 암장: 어두운 천장의 등 줄, 먼 벽들(색 판에 홀드 점)
