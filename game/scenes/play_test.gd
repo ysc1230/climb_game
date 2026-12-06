@@ -2404,16 +2404,17 @@ func _draw_confetti() -> void:
 
 
 func _draw_preview_labels() -> void:
+	# "손만"·"발만"은 늘(미리보기는 일반 문제만 있고, 이런 칸은 내 문제·공유 문제에만 있다, 0.84)
+	for key in route.slots:
+		var lab := RouteDef.only_label(route.slots[key])
+		if lab != "":
+			_outlined(w2s(route.slots[key].pos) + Vector2(-50 * ui_k, 30 * ui_k), lab, 22, 100 * ui_k, Color.WHITE, Color(0, 0, 0, 0.8), true)
 	if route_preview == null:
 		return
 	for key in route.goal_slots:
 		var p := w2s(route.slots[key].pos) + Vector2(0, -46 * ui_k)
 		_outlined(p - Vector2(60 * ui_k, 0), "탑", 30, 120 * ui_k, UI_SHOE, Color(0, 0, 0, 0.8), true)
 		break
-	for key in route.slots:
-		var lab := RouteDef.only_label(route.slots[key])
-		if lab != "":
-			_outlined(w2s(route.slots[key].pos) + Vector2(-50 * ui_k, 40 * ui_k), lab, 24, 100 * ui_k, Color.WHITE, Color(0, 0, 0, 0.8), true)
 
 
 ## 떨어지는 순간: 3D 낙하 인형 요청과 조언(원인 + 다음에 할 일)을 만든다.
