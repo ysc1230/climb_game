@@ -27,6 +27,12 @@ uniform float rock_bump = 1.5;  // 법선 흔들기 세기(비스듬히 빛 받�
 // 실내 판넬 색(2026-12-03): 판마다 회색·모래색·연한 남색을 섞고, 바닥 가까이는 어둡게(조명이 위에서).
 uniform bool panel_tint = false;
 uniform vec4 bolt_color : source_color = vec4(0.19, 0.16, 0.13, 1.0);
+// 실내 암장 벽화(0.86, 사용자 "벽이 재미없어"): 밝은 벽에 큰 사선 띠·원을 칠한 것처럼. 판넬 위에 겹친다.
+uniform bool mural = false;
+uniform vec4 mural_a : source_color = vec4(0.93, 0.48, 0.38, 1.0);
+uniform vec4 mural_b : source_color = vec4(0.98, 0.78, 0.33, 1.0);
+uniform vec4 mural_c : source_color = vec4(0.45, 0.70, 0.86, 1.0);
+uniform float mural_mix = 0.55;
 
 varying vec3 wpos;
 varying vec3 lpos;
@@ -62,6 +68,21 @@ void fragment() {
 			c *= hp < 0.22 ? vec3(1.07, 1.02, 0.92) : (hp < 0.4 ? vec3(0.94, 0.99, 1.07) : vec3(1.0));
 			c *= mix(0.78, 1.0, smoothstep(-0.6, 2.2, wxy.y));  // 바닥 가까이 어둡게
 			c *= 1.0 + 0.07 * (1.0 - smoothstep(0.0, 0.05, (1.0 - fract(pc).y) * panel_size));  // 판 윗날이 빛을 받음
+		}
+		if (mural) {
+			float u = wxy.x * 0.55 + wxy.y;  // 오른쪽 위로 오르는 사선
+			float cell = floor(u / 5.0);
+			float fu = u - cell * 5.0;
+			float w = hash(vec2(cell, 1.3));
+			vec3 mc = w < 0.34 ? mural_a.rgb : (w < 0.67 ? mural_b.rgb : mural_c.rgb);
+			float band = step(0.6, fu) * step(fu, 2.1);         // 굵은 띠
+			float thin = step(2.45, fu) * step(fu, 2.75);       // 가는 띠
+			vec2 cc = vec2(floor(wxy.x / 4.0) * 4.0 + 2.0 + (hash(floor(wxy / 4.0)) - 0.5) * 1.6, floor(wxy.y / 4.0) * 4.0 + 2.0);
+			float circ = step(length(wxy - cc), 0.9) * step(0.55, hash(floor(wxy / 4.0) + vec2(5.0, 2.0)));
+			vec3 tc = hash(vec2(cell + 1.0, 1.3)) < 0.5 ? mural_c.rgb : mural_a.rgb;
+			c = mix(c, c * mc * 1.25, band * mural_mix);
+			c = mix(c, c * tc * 1.25, thin * mural_mix);
+			c = mix(c, c * mural_b.rgb * 1.2, circ * (1.0 - band) * mural_mix);
 		}
 		float n = vnoise(wxy * 2.5) * 0.6 + vnoise(wxy * 11.0) * 0.4;
 		c *= 0.93 + 0.12 * n;  // 얼룩

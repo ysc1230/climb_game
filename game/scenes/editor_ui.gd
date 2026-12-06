@@ -1347,6 +1347,7 @@ func _draw_wall_panel(size: Vector2, x: float, w: float) -> void:
 
 ## 빨간 지우기 버튼(누르면 "delete").
 func _red_button(r: Rect2, text: String) -> void:
+	draw_style_box(_box(RED.darkened(0.45), r.size.y * 0.5), Rect2(r.position + Vector2(0, 4 * k), r.size))
 	draw_style_box(_box(Color(RED, 0.9), r.size.y * 0.5), r)
 	draw_string(font_b, Vector2(r.position.x, _baseline(r, 20, font_b)), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(20 * k), Color.WHITE)
 	_buttons.append({"rect": r, "action": "delete", "arg": ""})
@@ -1432,6 +1433,8 @@ func _outlined(pos: Vector2, s: String, fs: int, w: float, align := HORIZONTAL_A
 ## dim: 지금은 안 되는 것(흐린 테두리·글자). 눌리면 왜 안 되는지 알려 준다.
 func _button(r: Rect2, text: String, action: String, arg: String, fs := 22, strong := false, dim := false) -> void:
 	var radius := r.size.y * 0.5 if r.size.y <= 72 * k else 22 * k
+	if strong:  # 주 버튼 아래 두께(0.86, 홈·결과와 같은 눌리는 버튼)
+		draw_style_box(_box(SHOE.darkened(0.45), radius), Rect2(r.position + Vector2(0, 4 * k), r.size))
 	draw_style_box(_box(SHOE if strong else Color(NIGHT, 0.5 if dim else 0.72), radius, Color(0, 0, 0, 0) if strong else Color(CHALK, 0.1 if dim else 0.26), 1.5), r)
 	if text != "":
 		var f: Font = font_b if strong else font_m

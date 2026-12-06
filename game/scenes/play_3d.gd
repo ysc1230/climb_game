@@ -233,7 +233,7 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.65
 	env.fog_enabled = true
 	env.fog_light_color = _style().fog
-	env.fog_density = 0.02
+	env.fog_density = 0.008  # 0.86: 0.02는 벽 색이 뿌옇게 바랬다
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -267,10 +267,11 @@ const VOLUME_SAND := Color("d2b07a")  # 볼륨(모래·황토색, 0.20까지)
 ## gym = 차분한 남회색 판넬(색 홀드가 눈에 띔), rock = 자연 암벽(바위 셰이더, 하늘·땅 배경, 바위색 홀드에 초크).
 ## 캐릭터 색이 바뀌지 않게 주변광·해는 그대로 두고 벽·배경·안개만 바꾼다.
 const STYLES := {
-	"gym": {"wall": Color("5f6975"), "wall_shade": Color("2c323b"),
-		"volumes": [Color("3f444c"), Color("5f7790"), Color("4b5566")], "bolt": Color("15181c"), "room": Color("2a2e34"),
-		"bg": Color("23272d"), "fog": Color("8a9098"),
-		"mat": Color("3d4f6e"), "floor": Color("33373d"), "trim": Color("1f2226")},
+	# 0.86(사용자 "벽이 재미없어, 화면이 심심해"): 남회색 → 밝은 벽 + 벽화(셰이더 mural). 어두운 색 홀드가 더 또렷하다.
+	"gym": {"wall": Color("c4c9cf"), "wall_shade": Color("6f7680"),
+		"volumes": [Color("3f444c"), Color("5f7790"), Color("4b5566")], "bolt": Color("3a352f"), "room": Color("3a3633"),
+		"bg": Color("2a2725"), "fog": Color("b9ada0"),
+		"mat": Color("2f4f8f"), "floor": Color("3b3632"), "trim": Color("2a2725"), "mural": true},
 	"rock": {"wall": Color("847f7a"), "wall_shade": Color("47433f"),
 		"volumes": [Color("847f7a")], "bolt": Color("15181c"), "room": Color("9cc0e2"), "mat": Color("3d4f6e"),
 		"bg": Color("9cc0e2"), "fog": Color("b8cde0"), "ground": Color("6b6152")},
@@ -291,6 +292,7 @@ func _wall_mat(col: Color, shade_col: Color) -> ShaderMaterial:
 	m.set_shader_parameter("rock_pattern", rock)
 	m.set_shader_parameter("bolt_color", _style().bolt)
 	m.set_shader_parameter("panel_tint", not rock)
+	m.set_shader_parameter("mural", _style().get("mural", false))
 	return m
 const MAT_GRAY := Color("6b6f72")
 const SIDE_W := 12.0  # 옆벽이 이어지는 끝(방 상자 반폭 13 안)

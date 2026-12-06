@@ -1278,6 +1278,7 @@ func _w2s_2d(p: Vector2) -> Vector2:
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	if not draw_world:
+		_draw_deck(size)
 		_draw_pads(size)
 		_draw_hud(size)
 		if pad_setup:
@@ -1343,6 +1344,15 @@ func _two_bone(root: Vector2, end: Vector2, a: float, b: float, side: float) -> 
 	return root + dir * x + perp * h
 
 
+## 아래 패드 자리를 어둡게 받치는 띠(0.86, 사용자 "화면이 심심해"): 빈 바닥이 비어 보이지 않고 발 패드가 밝은 벽 위에서도 또렷하다.
+func _draw_deck(size: Vector2) -> void:
+	var y0 := size.y * 0.62
+	var clear := Color(0.07, 0.06, 0.06, 0.0)
+	var deep := Color(0.07, 0.06, 0.06, 0.62)
+	draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(size.x, y0), Vector2(size.x, size.y), Vector2(0, size.y)]),
+		PackedColorArray([clear, clear, deep, deep]))
+
+
 func _draw_pads(size: Vector2) -> void:
 	for limb in router.pads:
 		var p: Dictionary = router.pads[limb]
@@ -1350,6 +1360,7 @@ func _draw_pads(size: Vector2) -> void:
 		var col: Color = LIMB_COLORS[limb]
 		# 안쪽은 더 투명하게(뒤의 벽·홀드가 보이게), 테두리는 어두운 밑선 + 색 선으로 어느 바탕에서도 보이게
 		var ready: bool = session.limbs[limb].state == "Dragging" and not session.limbs[limb].cand.is_empty()
+		draw_circle(p.center, p.radius, Color(0.08, 0.07, 0.10, 0.30))  # 어두운 받침: 밝은 벽 위에서도 흰 화살표가 보이게(0.86)
 		draw_circle(p.center, p.radius, Color(col, 0.45 if ready else (0.30 if active else 0.08)))
 		draw_arc(p.center, p.radius, 0, TAU, 48, Color(0.08, 0.07, 0.10, 0.6), 7.0 * ui_k)
 		draw_arc(p.center, p.radius, 0, TAU, 48, Color(col, 0.95), 3.5 * ui_k)

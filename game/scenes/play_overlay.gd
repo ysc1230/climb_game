@@ -302,6 +302,8 @@ func _button_row(ci: CanvasItem, area: Rect2, acts: Array, k: float) -> void:
 
 ## 버튼(홈과 같음): 주 = 노란 알약 + 남색 굵은 글자, 보조 = 반투명 남색 알약 + 가는 선 + 흰 글자.
 func _button(ci: CanvasItem, r: Rect2, text: String, action: String, k: float, strong := false, fs := 29) -> void:
+	var rad := minf(r.size.y * 0.5 / k, 36.0)
+	_box(ci, Rect2(r.position + Vector2(0, 5 * k), r.size), k, SHOE.darkened(0.45) if strong else Color(0, 0, 0, 0.4), Color(0, 0, 0, 0), rad)  # 아래 두께(0.86)
 	_box(ci, r, k, SHOE if strong else Color(NIGHT, 0.72), Color(0, 0, 0, 0) if strong else Color(CHALK, 0.3), minf(r.size.y * 0.5 / k, 36.0))
 	var size := int(fs * k)
 	ci.draw_string(font_b, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + size * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, INK if strong else CHALK)

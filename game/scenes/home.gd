@@ -24,6 +24,7 @@ const SKEW := 0.22                # 주 버튼 기울기
 const GRADE_TAPE := {"V0": Color("ff4b4b"), "V1": Color("ff8a3d"), "V2": Color("ffd23f"), "V3": Color("39c46a"),
 	"V4": Color("3f8cff"), "V5": Color("4c5fd7"), "V6": Color("9a6bff"), "V7": Color("a0703c"), "V8": Color("141414"),
 	"V9": Color("f4f1ea"), "V10": Color("9aa0a6")}
+const COURSE_TAPES := [Color("ff4b4b"), Color("ff8a3d"), Color("ffd23f"), Color("39c46a"), Color("3f8cff"), Color("9a6bff"), Color("4c5fd7")]
 const MARGIN := 64.0
 const APP_NAME := "OVERHANG"
 const SLOT_NAMES := {"tutorial": "튜토리얼", "easy": "쉬움", "normal": "보통", "hard": "어려움"}
@@ -305,6 +306,7 @@ func _draw() -> void:
 	k = maxf(minf(minf(size.x, size.y) / 900.0, maxf(size.x, size.y) / 1600.0), 0.25)  # 세로·가로 같은 글자 크기
 	draw_rect(Rect2(Vector2.ZERO, size), BG)
 	_draw_key_art(size)
+	_draw_dust(size)
 	# 게임 버전(오른쪽 아래, 작고 흐리게 — 2026-11-19 사용자: 시작 화면 모서리에 버전). 밝은 바위 위라 테두리를 두른다
 	var vp := Vector2(0, size.y - 16 * k)
 	draw_string_outline(font_m, vp, AppVersion.text(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20 * k, int(16 * k), int(4 * k), Color(NIGHT, 0.6))
@@ -358,7 +360,9 @@ static func cover_rect(tex: Vector2, size: Vector2) -> Rect2:
 ## 배경 그림 + 글자가 읽히게 덮는 남색. 일반 탭은 왼쪽 글 열(화면 절반)까지 진하고 오른쪽 클라이머 쪽은 옅게,
 ## 다른 탭은 글자가 화면 전체에 있어 고르게 진하게. 위쪽 탭 띠는 한 번 더.
 func _draw_key_art(size: Vector2) -> void:
-	draw_texture_rect(KEY_ART, cover_rect(Vector2(KEY_ART.get_size()), size), false)
+	var t := Time.get_ticks_msec() / 1000.0
+	var art := cover_rect(Vector2(KEY_ART.get_size()), size)
+	draw_texture_rect(KEY_ART, art.grow(art.size.x * 0.03 * (0.5 - 0.5 * cos(t * TAU / 24.0))), false)  # 아주 천천히 다가왔다 물러남(0.86)
 	var stops := [[0.0, 0.86], [0.46, 0.80], [0.64, 0.22], [1.0, 0.12]] if tab == "general" else [[0.0, 0.88], [1.0, 0.76]]
 	for i in stops.size() - 1:
 		var x0: float = size.x * float(stops[i][0])
@@ -438,9 +442,11 @@ func _draw_tabs(_size: Vector2) -> void:
 		var tw := f.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k)).x
 		var r := Rect2(Vector2(x - 18 * k, row.position.y), Vector2(tw + 36 * k, row.size.y))
 		var by := _baseline(r, 26, f)
-		draw_string(f, Vector2(x, by), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k), CHALK if on else DIM)
-		if on:
-			draw_rect(Rect2(Vector2(x - 4 * k, by + 12 * k), Vector2(tw + 8 * k, 6 * k)), SHOE)
+		if on:  # 고른 탭: 밑줄 대신 노란 블록(0.86, 사용자 "UI가 재미없어")
+			var pill := _box(SHOE, BLOCK_R * k)
+			pill.skew = Vector2(SKEW, 0)
+			draw_style_box(pill, r.grow_individual(0, -6 * k, 0, -6 * k))
+		draw_string(f, Vector2(x, by), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k), NIGHT if on else DIM)
 		_buttons.append({"rect": r, "action": "tab", "arg": t[0]})
 		x += tw + 44 * k
 
@@ -778,12 +784,16 @@ static func _drain_word(f: float) -> String:
 func _draw_course_card(r: Rect2, c: Dictionary, n := 0) -> void:
 	var progress: Progress = game.progress
 	_card(r)
+	# 카드마다 테이프 색 띠(0.86, 사용자 "UI가 재미없어"): 같은 남색 상자만 늘어서 있었다
+	var accent: Color = COURSE_TAPES[(n - 1 if n > 0 else hash(str(c.course_id))) % COURSE_TAPES.size()]
+	draw_rect(Rect2(r.position, Vector2(8 * k, r.size.y)), accent)
 	_buttons.append({"rect": r, "action": "course", "arg": c.course_id})
-	var x := r.position.x + 18 * k
-	var w := r.size.x - 36 * k
-	draw_string(font, Vector2(x, r.position.y + 44 * k), ("%d. " % n if n > 0 else "") + str(c.name_ko), HORIZONTAL_ALIGNMENT_LEFT, w, int(26 * k), Color.WHITE)
+	var x := r.position.x + 26 * k
+	var w := r.size.x - 44 * k
+	draw_string(font_b, Vector2(x, r.position.y + 44 * k), ("%d. " % n if n > 0 else "") + str(c.name_ko), HORIZONTAL_ALIGNMENT_LEFT, w, int(26 * k), Color.WHITE)
 	draw_multiline_string(font, Vector2(x, r.position.y + 76 * k), str(c.get("text_ko", {}).get("purpose", "")), HORIZONTAL_ALIGNMENT_LEFT, w, int(18 * k), 2, DIM)
-	draw_string(font, Vector2(x, r.position.y + 140 * k), _course_progress(c), HORIZONTAL_ALIGNMENT_LEFT, w, int(21 * k), CREAM)
+	var pg := _course_progress(c)
+	_chip(Vector2(x, r.position.y + 146 * k), pg, Color("8fe388") if pg.begins_with("✓") else CREAM)
 	if c.kind == "button":
 		var open := progress.tutorial_done(c.tutorial)
 		var t := "✓ 버튼 열림" if open else "튜토리얼을 마치면 열려요"
@@ -796,7 +806,7 @@ func _draw_course_card(r: Rect2, c: Dictionary, n := 0) -> void:
 ## "✓ 배웠어요 · 문제 2/3". 기본 조작을 건너뛰었으면 "건너뜀".
 func _course_progress(c: Dictionary) -> String:
 	var progress: Progress = game.progress
-	var t := "– 아직"
+	var t := "아직"
 	if progress.tutorial_done(c.tutorial):
 		t = "✓ 배웠어요"
 	elif c.course_id == Progress.BASIC_COURSE and progress.basic_skipped:
@@ -1160,7 +1170,10 @@ func _box(fill: Color, radius: float, border := Color(0, 0, 0, 0), bw := 0.0) ->
 
 ## 카드(문제·수업·홀드 등): 단단한 슬레이트 블록(선 없음). dim이면 더 옅게(잠김).
 func _card(r: Rect2, dim := false) -> void:
+	draw_style_box(_box(Color(0, 0, 0, 0.18 if dim else 0.32), BLOCK_R * k), Rect2(r.position + Vector2(0, 6 * k), r.size))  # 그림자(0.86)
 	draw_style_box(_box(Color(SLATE, 0.62 if dim else 0.92), BLOCK_R * k), r)
+	if not dim:  # 윗날 빛
+		draw_rect(Rect2(r.position + Vector2(BLOCK_R * k, 0), Vector2(r.size.x - 2 * BLOCK_R * k, 2 * k)), Color(CHALK, 0.10))
 
 
 ## 등급 테이프 색(없으면 노랑).
@@ -1200,9 +1213,13 @@ func _baseline(r: Rect2, fs: int, f: Font) -> float:
 ## 버튼: 주(strong) = 비스듬히 기운 노란 블록 + 남색 굵은 글자, 보조 = 선 없는 슬레이트 블록 + 흰 글자.
 ## red: 지우기처럼 되돌릴 수 없는 버튼(만들기 화면의 빨간 지우기와 같은 색, 0.84).
 func _button(r: Rect2, text: String, action: String, arg: String, fs := 24, strong := false, red := false) -> void:
-	var sb := _box(Color(RED, 0.9) if red else (SHOE if strong else Color(SLATE, 0.9)), BLOCK_R * k)
+	var face: Color = Color(RED, 0.9) if red else (SHOE if strong else Color(SLATE, 0.9))
+	var lip := _box(face.darkened(0.45) if strong or red else Color(0, 0, 0, 0.4), BLOCK_R * k)  # 아래 두께: 눌리는 게임 버튼(0.86)
+	var sb := _box(face, BLOCK_R * k)
 	if strong:
 		sb.skew = Vector2(SKEW, 0)
+		lip.skew = sb.skew
+	draw_style_box(lip, Rect2(r.position + Vector2(0, 5 * k), r.size))
 	draw_style_box(sb, r)
 	if text != "":
 		var f: Font = font_b if strong or red else font_m
@@ -1469,7 +1486,19 @@ func _close_look() -> void:
 var _sensor_seen := false
 
 
+## 떠오르는 초크 가루(0.86): 홈 배경이 멈춰 있지 않게. 30알, 위치는 시간으로만 정한다(상태 없음).
+func _draw_dust(size: Vector2) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in 30:
+		var sp := 14.0 + fmod(i * 7.3, 11.0)  # 초당 px(배율 전)
+		var y := size.y - fmod(t * sp * k + i * 97.0 * k, size.y + 40 * k)
+		var x := size.x * fmod(i * 0.618, 1.0) + sin(t * 0.6 + i) * 18 * k
+		draw_circle(Vector2(x, y), (1.5 + fmod(i * 0.37, 1.0) * 2.0) * k, Color(CHALK, 0.10 + 0.12 * fmod(i * 0.29, 1.0)))
+
+
 func _process(_delta: float) -> void:
+	if not choosing_look:
+		queue_redraw()  # 배경 움직임(_draw_key_art·_draw_dust)
 	# 기울기 센서 값은 시작 뒤 조금 늦게 들어온다: 바뀌면 설정 탭을 다시 그린다
 	if tab == "settings" and TiltMapper.available(Input.get_gravity()) != _sensor_seen:
 		_sensor_seen = not _sensor_seen
