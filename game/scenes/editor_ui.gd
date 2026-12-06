@@ -120,8 +120,8 @@ func _ready() -> void:
 	_layout()
 	await get_tree().process_frame
 	if view != null:
-		view.logic.cam_y = 1.6
 		view.rebuild(draft)
+		_fit_wall()
 	_changed(false)
 	if tut != null:
 		_tut_start()
@@ -129,8 +129,8 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var size := get_viewport_rect().size
-	k = maxf(minf(minf(size.x, size.y) / 720.0, maxf(size.x, size.y) / 1600.0), 0.3)
 	tall = size.y > size.x
+	k = maxf(minf(minf(size.x, size.y) / (900.0 if tall else 720.0), maxf(size.x, size.y) / 1600.0), 0.3)  # 세로는 900: 20:9 폰에서 위 줄이 넘치지 않게
 	bar_h = (144.0 if tall else 72.0) * k
 	ptop = size.y - 46 * k - PANEL_H * k if tall else 84.0 * k
 	px = 172.0 * k if tall else size.x - 370 * k
@@ -191,6 +191,13 @@ func _process(delta: float) -> void:
 
 # ---------- 입력 ----------
 
+## 벽 전체(땅~벽 끝 + 여유)가 벽 보는 칸에 들어오게 높이·확대를 맞춘다(2026-12-06 사용자 "시작하자마자 너무 확대").
+func _fit_wall() -> void:
+	var lim := draft.wall_limit()
+	view.logic.cam_y = clampf(lim * 0.5, 0.8, draft.max_y())
+	view.zoom_h = clampf((lim + 1.2) * get_viewport_rect().size.y / _wall_rect().size.y, view.ZOOM_MIN, view.ZOOM_MAX)
+
+
 func _wall_rect() -> Rect2:
 	var size := get_viewport_rect().size
 	if tall:
@@ -208,9 +215,9 @@ func _scroll_rect() -> Rect2:
 ## 오른쪽 아래 조절 원 [가운데, 반지름]. 편집: 고른 홀드 방향(판 오른쪽 아래, 작게), 벽 각도: 고른 높이부터의 기울기.
 func _dial() -> Array:
 	var size := get_viewport_rect().size
-	if tool == "edit":
+	if tool == "edit":  # 고른 홀드 줄 왼쪽(_draw_panel: 종류 줄들 + 쓰임 80 + 크기 80 + "방향" 24)
 		var re := 64.0 * k
-		return [Vector2(size.x - 84 * k, size.y - 44 * k - 58 * k - 12 * k - re), re]
+		return [Vector2(px + re + 6 * k, ptop + (26 + ceili(TYPES.size() / 4.0) * 54 + 160 + 24 + 6) * k + re), re]
 	var r := 88.0 * k
 	return [Vector2(size.x - 190 * k, size.y - 44 * k - 58 * k - 14 * k - r), r]
 
@@ -735,7 +742,9 @@ func _do(action: String, arg: String) -> void:
 			_changed()
 		"match":
 			var h := draft.hold(selected)
-			if not HoldTypes.can_match(h.type, h.size):
+			if h.is_empty():
+				_say("합손은 놓인 홀드를 고른 뒤에 켜요")
+			elif not HoldTypes.can_match(h.type, h.size):
 				_say(_match_hint(h.type))
 			else:
 				draft.set_matchable(selected, not bool(h.get("matchable", false)))
@@ -963,6 +972,7 @@ func _draw() -> void:
 	if view == null:
 		return
 	view.v_shift_px = (size.y * 0.5 - _wall_rect().get_center().y) if tall else 0.0  # 세로: 벽 보는 칸 가운데에 벽이 오게
+	view.h_shift_px = _wall_rect().get_center().x - size.x * 0.5  # 왼쪽 도구 판을 뺀 칸의 가운데에 벽이 오게
 	_draw_wall_overlay(size)
 	# 위 줄
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, bar_h)), Color(NIGHT, 0.86))
@@ -987,6 +997,8 @@ func _draw() -> void:
 	draw_line(Vector2(0, size.y - 44 * k), Vector2(size.x, size.y - 44 * k), HAIR, 1.5 * k)
 	var st := "홀드 %d/%d · %s벽 높이 %sm · 버전 %d · " % [draft.holds.size(), RouteDraft.MAX_HOLDS, "볼륨 %d/%d · " % [draft.volumes.size(), Volumes.MAX] if not draft.volumes.is_empty() else "", String.num(draft.wall_limit()), draft.version]
 	st += "고칠 것 없음" if _problems.is_empty() else _problems[0]
+	while st.length() > 4 and font.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * k)).x > size.x - 360 * k:
+		st = st.left(-2) + "…"  # 오른쪽 [점검] 버튼과 겹치지 않게
 	_text(Vector2(16 * k, size.y - 14 * k), st, 19, CHALK if _problems.is_empty() else WARN)
 	var nw := _warn.size() + (1 if _bot_ok == 0 or _bot_ok == 2 else 0)
 	_button(Rect2(Vector2(size.x - 330 * k, size.y - 42 * k), Vector2(320, 40) * k), "점검 · 고칠 것 %d · 살펴볼 것 %d" % [_problems.size(), nw], "check_open", "", 18,
@@ -1162,12 +1174,6 @@ func _draw_tools(size: Vector2) -> void:
 	for t in TOOLS:
 		_button(Rect2(Vector2(10 * k, y), Vector2(120, 52) * k), t[1], "tool", t[0], 20, tool == t[0])
 		y += 60 * k
-	if tool == "start":
-		y += 6 * k
-		for l in [&"LH", &"RH", &"LF", &"RF"]:
-			var who: String = LIMB_NAMES[l] + (" ✓" if draft.start[l] != "" else "")
-			_button(Rect2(Vector2(10 * k, y), Vector2(120, 44) * k), who, "limb", String(l), 18, start_limb == l)
-			y += 50 * k
 
 
 func _draw_panel(size: Vector2) -> void:
@@ -1180,15 +1186,23 @@ func _draw_panel(size: Vector2) -> void:
 	if tool == "wall":
 		_draw_wall_panel(size, x, w)
 		return
+	var cw4 := (w - 30 * k) / 4.0
+	if tool == "start":  # 시작 자리(2026-12-06 사용자: 도구 아래 목록 대신 홀드 종류 자리에)
+		_text(Vector2(x, ptop + 16 * k), "시작 자리", 16, DIM)
+		for i in 4:
+			var l: StringName = [&"LH", &"RH", &"LF", &"RF"][i]
+			_button(Rect2(Vector2(x + i * (cw4 + 10 * k), ptop + 24 * k), Vector2(cw4, 46 * k)), LIMB_NAMES[l] + (" ✓" if draft.start[l] != "" else ""), "limb", String(l), 18, start_limb == l)
+		_wrap(Vector2(x, ptop + 100 * k), "손발을 고르고 벽의 홀드를 누르세요.", w, 17, DIM)
+		return
 	# 1) 홀드 종류 2) 쓰임(손으로·발로·탑으로): 종류가 먼저, 그 종류가 못 쓰는 쓰임은 흐리게
 	var y := ptop
 	_text(Vector2(x, y + 16 * k), "홀드 종류", 16, DIM)
 	y += 24 * k
 	var cw := (w - 20 * k) / 3.0
-	for i in TYPES.size():
-		var r := Rect2(Vector2(x + (i % 3) * (cw + 10 * k), y + int(i / 3) * 54 * k), Vector2(cw, 46 * k))
+	for i in TYPES.size():  # 한 줄에 4칸(2026-12-06 사용자)
+		var r := Rect2(Vector2(x + (i % 4) * (cw4 + 10 * k), y + int(i / 4) * 54 * k), Vector2(cw4, 46 * k))
 		_button(r, {"volume": "볼륨", "terrain": "지형"}.get(TYPES[i], HoldTypes.name_ko(TYPES[i])), "type", TYPES[i], 18, sel_type == TYPES[i] and tool == "edit")
-	y += ceili(TYPES.size() / 3.0) * 54 * k + 2 * k
+	y += ceili(TYPES.size() / 4.0) * 54 * k + 2 * k
 	if sel_type == "terrain":
 		_draw_terrain_panel(size, x, w, y, cw)
 		return
@@ -1200,41 +1214,33 @@ func _draw_panel(size: Vector2) -> void:
 	var roles := RouteDraft.roles_for(sel_type)
 	for i in ROLES.size():
 		var ro: Array = ROLES[i]
-		_button(Rect2(Vector2(x + i * (cw + 10 * k), y), Vector2(cw, 46 * k)), ro[1], "role", ro[0], 19, sel_role == ro[0] and tool == "edit", not roles.has(ro[0]))
+		_button(Rect2(Vector2(x + i * (cw4 + 10 * k), y), Vector2(cw4, 46 * k)), ro[1], "role", ro[0], 19, sel_role == ro[0] and tool == "edit", not roles.has(ro[0]))
+	var h := draft.hold(selected)
+	# 합손: 쓰임 줄 오른쪽 따로(고른 손 홀드에만, 켜면 노란 불)
+	_button(Rect2(Vector2(x + 3 * (cw4 + 10 * k), y), Vector2(cw4, 46 * k)), "합손", "match", "", 19, not h.is_empty() and h.matchable,
+		h.is_empty() or h.role == "top" or not HoldTypes.can_match(h.type, h.size))
 	y += 56 * k
 	# 3) 크기: 놓을 크기, 고른 홀드가 있으면 그 홀드의 크기(누르면 둘 다)
-	var h := draft.hold(selected)
 	_text(Vector2(x, y + 16 * k), "크기", 16, DIM)
 	y += 24 * k
 	var cur_size: String = h.size if not h.is_empty() else sel_size
 	var top_type: String = h.type if not h.is_empty() and h.role == "top" else (sel_type if h.is_empty() and sel_role == "top" else "")
 	for i in 3:
 		var sz: String = HoldTypes.SIZES[i]
-		_button(Rect2(Vector2(x + i * (cw + 10 * k), y), Vector2(cw, 46 * k)), SIZE_KO[sz], "size", sz, 19, cur_size == sz and tool == "edit",
+		_button(Rect2(Vector2(x + i * (cw4 + 10 * k), y), Vector2(cw4, 46 * k)), SIZE_KO[sz], "size", sz, 19, cur_size == sz and tool == "edit",
 			top_type != "" and not HoldTypes.can_match(top_type, sz))
 	y += 56 * k
 	if h.is_empty():
 		_wrap(Vector2(x, y + 20 * k), "고르고 벽을 누르면 놓여요. 누르면 고르기, 끌면 옮기기, 원으로 돌리기.", w, 17, DIM)
 		return
-	var rot := int(h.rot) + (int(_preview.get("rot", 0)) if _preview.get("id", "") == selected else 0)
-	_text(Vector2(x, y + 22 * k), "고른 홀드: %s · %s · 방향 %d°" % [HoldTypes.name_ko(h.type), ROLE_KO[h.role], posmod(rot, 360)], 20, CHALK)
-	y += 34 * k
 	if tool != "edit":
 		return
-	# 아래: 왼쪽 합손(켜면 노란 불)·지우기, 오른쪽 돌리기 원, 맨 아래 돌리기 버튼(원을 끄는 동안 홀드가 바로 돈다)
-	var lw := w - 170 * k
-	if h.role != "top":
-		_button(Rect2(Vector2(x, y + 10 * k), Vector2(lw, 46 * k)), "합손", "match", "", 20, h.matchable, not HoldTypes.can_match(h.type, h.size))
-	elif h.role == "top":
-		_wrap(Vector2(x, y + 30 * k), "두 손으로 잡으면 완등", lw, 16, DIM)
-	_button(Rect2(Vector2(x, y + 66 * k), Vector2(lw, 46 * k)), "이 홀드 지우기", "delete", "", 19)
-	var bw := (w - 30 * k) / 4.0
-	var btn_y := size.y - 44 * k - 58 * k
-	for i in 4:
-		var b: Array = [["-45°", "-45"], ["-5°", "-5"], ["+5°", "5"], ["+45°", "45"]][i]
-		_button(Rect2(Vector2(x + i * (bw + 10 * k), btn_y), Vector2(bw, 46 * k)), b[0], "rot", b[1], 19)
+	# 고른 홀드(2026-12-06 사용자): 왼쪽 방향 원, 오른쪽 빨간 지우기. 한 줄 정보·돌리기 버튼은 없앴다.
+	var rot := int(h.rot) + (int(_preview.get("rot", 0)) if _preview.get("id", "") == selected else 0)
+	_text(Vector2(x, y + 16 * k), "방향", 16, DIM)
 	var dl := _dial()
 	_draw_dial(dl[0], dl[1], true, rot)
+	_red_button(Rect2(Vector2(x + w - 240 * k, y + 50 * k), Vector2(240, 56) * k), "이 홀드 지우기")
 
 
 ## 지형을 고른 오른쪽 판(2026-11-29): 튀어나옴·들어감, 크기(고른 지형이 있으면 그것도), 고른 지형 정보·지우기.
@@ -1268,7 +1274,7 @@ func _draw_terrain_panel(_size: Vector2, x: float, w: float, y: float, cw: float
 		return
 	_text(Vector2(x, y + 22 * k), "고른 지형: %s" % ("들어감" if float(t.d) < 0.0 else "튀어나옴"), 20, CHALK)
 	y += 34 * k
-	_button(Rect2(Vector2(x, y + 10 * k), Vector2(w - 170 * k, 46 * k)), "이 지형 지우기", "delete", "", 19)
+	_red_button(Rect2(Vector2(x + w - 240 * k, y + 10 * k), Vector2(240, 56) * k), "이 지형 지우기")
 
 
 ## 볼륨을 고른 오른쪽 판(2026-11-28): 모양·크기(고른 볼륨이 있으면 그 볼륨도), 고른 볼륨의 정보·방향 돌리기·지우기.
@@ -1303,9 +1309,9 @@ func _draw_volume_panel(_size: Vector2, x: float, w: float, y: float, cw: float)
 	var on := draft.holds.filter(func(h): return Volumes.contains(v, Vector2(h.x, h.y))).size()
 	_text(Vector2(x, y + 22 * k), "고른 볼륨: %s · %s · 위 홀드 %d개" % [SHAPE_KO[v.shape], SIZE_KO[v.size], on], 20, CHALK)
 	y += 34 * k
-	_button(Rect2(Vector2(x, y + 10 * k), Vector2(w - 170 * k, 46 * k)), "이 볼륨 지우기", "delete", "", 19)
+	_red_button(Rect2(Vector2(x + w - 240 * k, y + 10 * k), Vector2(240, 56) * k), "이 볼륨 지우기")
 	var is_top: bool = draft.top_edge == str(v.id) + "/edge_t"
-	_button(Rect2(Vector2(x, y + 66 * k), Vector2(w - 170 * k, 46 * k)), "위 모서리를 탑으로", "vtop", "", 19, is_top, draft.hold(v.id + "/edge_t").is_empty())
+	_button(Rect2(Vector2(x, y + 10 * k), Vector2(w - 260 * k, 56 * k)), "위 모서리를 탑으로", "vtop", "", 19, is_top, draft.hold(v.id + "/edge_t").is_empty())
 
 
 ## 벽 각도 도구의 오른쪽 판: 설명, 고른 높이, 아래에 조절 원과 버튼(끄는 동안 3D 벽이 바로 접힌다).
@@ -1330,6 +1336,13 @@ func _draw_wall_panel(size: Vector2, x: float, w: float) -> void:
 	for t in [90, 180, 270]:  # 눈금 이름(화면 각도)
 		var d := Vector2(sin(deg_to_rad(180 - t)), -cos(deg_to_rad(180 - t)))
 		draw_string(font_m, c + d * (r + 18 * k) + Vector2(-30 * k, 6 * k), "%d°" % t, HORIZONTAL_ALIGNMENT_CENTER, 60 * k, int(14 * k), DIM)
+
+
+## 빨간 지우기 버튼(누르면 "delete").
+func _red_button(r: Rect2, text: String) -> void:
+	draw_style_box(_box(Color(RED, 0.9), r.size.y * 0.5), r)
+	draw_string(font_b, Vector2(r.position.x, _baseline(r, 20, font_b)), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(20 * k), Color.WHITE)
+	_buttons.append({"rect": r, "action": "delete", "arg": ""})
 
 
 ## 조절 원: 눈금(돌리기 45°, 벽 각도는 오버행 −120~90°(화면 300~90°) 15°마다)과 손잡이(위 0, 시계 방향 + ang도).

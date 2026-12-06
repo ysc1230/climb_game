@@ -19,6 +19,7 @@ const YAW_MAX := deg_to_rad(60.0)
 const PITCH_MAX := deg_to_rad(80.0)       # 땅 기준이라 천장(90°)은 올려다봐야 보인다
 const LOOK_GLIDE := 6.0                 # 벽 각도가 바뀐 뒤 보는 점이 따라가는 빠르기(1/초)
 var zoom_h := 4.6
+var h_shift_px := 0.0  # 벽 보는 칸 가운데가 화면 가운데보다 오른쪽인 만큼(px, editor_ui)
 var v_shift_px := 0.0  # 세로 화면: 벽 보는 칸이 화면 가운데보다 위라 그만큼 카메라를 내린다(px, editor_ui)
 var cam_yaw := 0.0
 var cam_pitch := 0.0
@@ -171,3 +172,4 @@ func _update_camera() -> void:
 	camera.position.y = maxf(camera.position.y, CAM_MIN_Y)  # 올려다볼 때 매트 아래로 내려가지 않게
 	camera.look_at(_eye_at, Vector3.UP)
 	camera.v_offset = -v_shift_px * zoom_h / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+	camera.h_offset = -h_shift_px * zoom_h / maxf(get_viewport().get_visible_rect().size.y, 1.0)
