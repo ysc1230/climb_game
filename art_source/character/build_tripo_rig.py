@@ -100,6 +100,19 @@ CFGS = {
              "finger_len": 0.068,
              "crotch_lift": 0.0,
              "tris": 24000, "tex_size": 2048},
+    # 새 캐릭터(2026-12-14, 사용자 그림 정면을 참고해 OpenAI로 팔 길이를 맞춘 정면·뒤·왼쪽(오른쪽은 왼쪽 좌우 뒤집음) →
+    # Tripo v3.1 multiview, pbr 끔, 30크레딧, task 2489ecc0, art_source/character/base3). 속옷만 입은 맨몸.
+    # 원본은 양팔 폭이 가장 긴 변이라 키가 0.889로 정규화됨 → 기준점은 원본 단위(발바닥 0)로 잰 값이다.
+    # 팔 중심선·겨드랑이(몸통 반폭이 튀는 높이)·가랑이(가운데 정점이 생기는 높이)·손목(팔이 가장 가는 곳)·
+    # 손가락 뿌리(손이 얇아지기 시작)·팔꿈치(위팔과 아래팔 사이 잘록한 곳)·무릎(다리 폭·두께가 가장 좁은 곳 가운데)은 정점 단면으로 잼.
+    # 피부 채도: 텍스처 (1.0, 0.827, 0.667)가 그림 (0.992, 0.847, 0.741)과 가까워 낮추지 않는다(0.78로 낮추니 밤 장면에서 잿빛).
+    "base3": {"src": "art_source/character/base3/tripo_v1/model.glb", "out": "game/art/characters/climber_base3.glb",
+              "mesh": "P_body_base3", "tex": "climber_base3_color",
+              "landmarks": {"shoulder": 0.710, "ankle": 0.051, "knee": 0.267, "tip": 0.500, "crotch": 0.418,
+                            "wrist": 0.396, "knuckle": 0.449, "elbow": 0.231, "armpit": 0.682},
+              "finger_len": 0.058,
+              "crotch_lift": 0.0,
+              "tris": 24000, "tex_size": 2048},
 }
 # 남성 기본 착장(2026-11-23, docs/56): 대머리 v2 몸 + 머리카락·흰 티·청바지·암벽화·초크백(build_outfit). 몸 메시는 덮인 곳을 지운 P_body_male.
 CFGS["male_base"] = dict(CFGS["bald"], out="game/art/characters/climber_male_base.glb", mesh="P_body_male", tex="climber_male_color",

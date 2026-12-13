@@ -1,0 +1,22 @@
+{
+ "task_id": "2489ecc0-2214-4099-9410-3484153ffc5e",
+ "type": "multiview_to_model",
+ "model": "v3.1-20260211",
+ "texture": true,
+ "pbr": false,
+ "texture_quality": "standard",
+ "credits_consumed": 30,
+ "reference_order": [
+  "front",
+  "left",
+  "back",
+  "right"
+ ],
+ "views": [
+  "front",
+  "left",
+  "back",
+  "right"
+ ],
+ "seconds": 102
+}
