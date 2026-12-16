@@ -1267,6 +1267,8 @@ func _on_landing(imp: Dictionary) -> void:
 
 
 var _shake := 0.0
+const StrainMotion := preload("res://scripts/presentation/strain_motion.gd")
+var _breath_phase := 0.0   # 지친 몸 숨 위상(docs/62)
 
 
 const TREMBLE_KEYS := ["pelvis", "spine", "chest", "neck", "head", "head_top", "shoulder_L", "shoulder_R", "hip_L", "hip_R"]
@@ -1293,6 +1295,20 @@ func _pose_targets(delta: float) -> Dictionary:
 			for key in ["wrist_" + side, "hand_" + side]:
 				if t.has(key):
 					t[key] = (t[key] as Vector3) + o
+	# 지친 몸(docs/62, 표현만): 숨은 늘(지칠수록 빠르고 깊게), 무릎 떨림은 손 힘 위험 경고 중 붙은 발만
+	var low := 100.0
+	for v in logic.session.rules.stamina.values():
+		low = minf(low, float(v))
+	var tired := StrainMotion.tiredness(low)
+	_breath_phase = StrainMotion.advance_phase(_breath_phase, tired, delta)
+	if t.has("up") and not logic.session.falling:
+		StrainMotion.apply_breath(t, t.up, _breath_phase, tired)
+	var danger_grip := false
+	if logic.warnings:
+		for hand in [PoseSolver.LH, PoseSolver.RH]:
+			danger_grip = danger_grip or int(logic.grip_level[hand]) == GripWarning.DANGER
+	var feet := {"L": logic.session.limbs[&"LF"].state == "Attached", "R": logic.session.limbs[&"RF"].state == "Attached"}
+	StrainMotion.apply_knee_tremble(t, danger_grip, feet, Time.get_ticks_msec() / 1000.0)
 	return t
 
 

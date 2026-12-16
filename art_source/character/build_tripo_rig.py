@@ -17,6 +17,7 @@
    머리카락·머리는 head, 초크백은 pelvis. 골반 → 엉덩이 보조 → 허벅지로 잇고, 가랑이 가운데는 두 다리가 반씩 따른다.
 7. 재질: 색 텍스처만(1024), 금속 0. 윤곽선 굵기(정점 색 R): 엉덩이골·가랑이 가운데는 0(docs/37 §7).
 8. 착장(CFG outfit, 남성 기본 = TRIPO_CHAR=male_base): 몸 위에 Blender로 옷을 만들고 덮인 몸 면은 지운다(docs/56).
+9. 평면화(CFG flatten, 선택): 텍스처를 큰 색 면 몇 개로(그래픽 노블 평면, docs/62). flatten_tex.py.
 참고 그림은 그림자·주름 없이 단색 + 외곽선으로(구운 음영이 엉덩이 얼룩이 된다, docs/37 §7).
 """
 import bpy, math, os
@@ -673,6 +674,24 @@ def desaturate(img, k):
     print("SATURATION: ×%.2f" % k)
 
 
+def flatten_image(img, k=5, radius=3, merge_tol=0.1):
+    """그래픽 노블 평면(docs/61 §11.3, docs/62): 텍스처를 큰 색 면 몇 개로. 근육 선·그림 음영을 지운다.
+    거의 검은 빈 칸(UV 밖)은 건드리지 않는다. 계산은 flatten_tex.py(numpy, Blender 밖에서도 시험)."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from flatten_tex import flatten
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    rgb = px[..., :3]
+    out, lab = flatten(rgb, k=k, radius=radius, mask=rgb.sum(2) > 0.05, merge_tol=merge_tol)
+    px[..., :3] = out
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    print("FLATTEN: 색 묶음 %d개" % len(set(np.unique(lab).tolist()) - {-1}))
+
+
 def material(ob):
     img = None
     for m in ob.data.materials:
@@ -693,6 +712,8 @@ def material(ob):
         clean_skin(ob, img, *CFG["skin_clean"])
     if "saturation" in CFG:
         desaturate(img, CFG["saturation"])
+    if "flatten" in CFG:
+        flatten_image(img, **CFG["flatten"])
     img.name = CFG["tex"]
     mat = bpy.data.materials.new("M_body_main")
     mat.use_nodes = True
