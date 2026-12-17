@@ -1,10 +1,12 @@
 #!/bin/sh
-# 새 캐릭터 base4(그래픽 노블 평면, docs/62) 4면 그림 만들기. OpenAI 3번(정면·뒤·옆) + 옆 좌우 뒤집기.
+# 그래픽 노블 평면 캐릭터 gn_flat(docs/62) 4면 그림 만들기. OpenAI 3번(정면·뒤·옆) + 옆 좌우 뒤집기.
 # 2026-12-17 사용자: 스타일 "그래픽 노블 평면", 그림 "OpenAI로 만들어"(약 $0.18 안내 후).
 # 키는 환경 변수 OPENAI_API_KEY에서만 읽는다(tools/openai_image.py). 저장소 맨 위에서 실행:
-#   sh tools/make_base4_refs.sh
+#   sh tools/make_gn_flat_refs.sh
 set -e
-OUT=art_source/character/base4/references
+OUT=art_source/character/gn_flat/references
+# base4는 Mac 세션이 만든 애니 선화 캐릭터 폴더다(docs/62 §0). 이미 그림이 있으면 덮어쓰지 않고 멈춘다.
+if [ -e "$OUT/front.png" ]; then echo "멈춤: $OUT/front.png 이미 있음(덮어쓰지 않음)"; exit 1; fi
 mkdir -p "$OUT"
 COMMON="Character turnaround sheet for a 3D model, single figure, orthographic (no perspective), centered, same scale and same vertical position in every view, plain flat light-grey background (#d9d9d9), no floor, no shadow. \
 GRAPHIC NOVEL FLAT COLOR STYLE: every area is ONE flat color with no shading, no gradients, no highlights, no rim light, no muscle lines, no anatomy lines, no wrinkles, no outlines or ink lines at all, no texture. Only flat color shapes. \
