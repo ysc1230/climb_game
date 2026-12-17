@@ -3,7 +3,8 @@
 입력: CFG의 Tripo 원본 glb(키 1.0으로 정규화된 T자, 앞 +X). 출력: CFG의 game/art/characters/*.glb
 
 게임 몸(더미, docs/39 — Tuning·ClimberPose와 같아야 한다. 골반 관절 = 원점, 위 +Z, 앞 +Y, m):
-  어깨 (±0.175, 0.49) · 위팔 0.35 · 팔꿈치→손 접점(손가락 뿌리) 0.38 · 손가락 0.07(hand 0.035 + finger 0.035)
+  어깨 (±0.175, 0.49) · 위팔 0.305 · 팔꿈치→손 접점(손가락 뿌리) 0.43 · 손가락 0.07(hand 0.035 + finger 0.035)
+  (2026-12-18 docs/60 §판정 몸: 팔 0.35/0.38 → 0.305/0.43, base4 모델 팔꿈치 실측. 팔 전체 0.73 → 0.735)
   고관절 (±0.095, 0) · 허벅지 0.41 · 정강이 0.40(발목 −0.81) · 발목→발끝 0.20(앞 0.19, 아래 0.09)
   척추 0.16 · 가슴 0.37 · 목 0.49 · 머리 0.56 · 머리 꼭대기 0.81
 원본마다 정규화 높이로 잰 기준점(CFG landmarks: 팔 중심선, 발목 관절, 무릎, 손끝, 가랑이)으로 맞춘다:
@@ -113,6 +114,19 @@ CFGS = {
               "finger_len": 0.058,
               "crotch_lift": 0.0,
               "tris": 24000, "tex_size": 2048},
+    # 훈훈한 대머리(2026-12-17, docs/60 §base4): OpenAI 정면·뒤·왼쪽(오른쪽은 좌우 뒤집음) 그대로 → Tripo v3.1 multiview
+    # standard, pbr 끔, 30크레딧, task dcd74449. 그림·모델 비율을 고치지 않는다(사용자: "하나도 늘리지 않고").
+    # 판정 몸(Tuning)을 이 모델의 관절에 맞췄으므로 no_fit: 다리·팔 맞추기를 하지 않고 몸 전체 크기만 맞춘다.
+    # 기준점(원본 단위, 키 0.884): 팔 중심선, 팔꿈치(위팔·아래팔 사이 가장 가는 곳), 손목(가장 가는 곳),
+    # 손가락 뿌리(손 폭이 줄어드는 곳), 무릎(다리 폭 최소), 발목(표준 비율 키 0.055), 가랑이(가운데 정점 시작).
+    "base4": {"src": "art_source/character/base4/tripo_v1/model.glb", "out": "game/art/characters/climber_base4.glb",
+              "mesh": "P_body_base4", "tex": "climber_base4_color",
+              "landmarks": {"shoulder": 0.7072, "ankle": 0.0486, "knee": 0.2519, "tip": 0.5000, "crotch": 0.4155,
+                            "wrist": 0.3996, "knuckle": 0.4614, "elbow": 0.2431, "armpit": 0.6824},
+              "finger_len": 0.076,
+              "crotch_lift": 0.0,
+              "no_fit": True,
+              "tris": 24000, "tex_size": 2048},
 }
 # 남성 기본 착장(2026-11-23, docs/56): 대머리 v2 몸 + 머리카락·흰 티·청바지·암벽화·초크백(build_outfit). 몸 메시는 덮인 곳을 지운 P_body_male.
 CFGS["male_base"] = dict(CFGS["bald"], out="game/art/characters/climber_male_base.glb", mesh="P_body_male", tex="climber_male_color",
@@ -125,7 +139,7 @@ TRIS = CFG.get("tris", 12000)
 TEX = CFG.get("tex_size", 1024)
 
 # 게임 몸(더미, docs/39)
-ARM_U, ARM_L = 0.35, 0.38
+ARM_U, ARM_L = 0.305, 0.43   # docs/60: base4 실측(이전 0.35/0.38)
 HAND_A = HAND_B = CFG.get("finger_len", 0.07) / 2   # 손가락 뿌리 → 손가락 뼈 → 손끝
 LEG_U, LEG_L = 0.41, 0.40
 SH_X, SH_Z = 0.175, 0.49
@@ -1530,9 +1544,13 @@ def main():
     decimate(ob)
     CHALK_IDX.update(chalk_group(ob))
     remember(ob)
-    fit_legs(ob)
-    lift_crotch(ob)
-    fit_arms(ob)
+    if CFG.get("no_fit"):   # 판정 몸이 이 모델에 맞춰져 있다: 늘이지 않고 어긋남만 보고
+        print("NO_FIT: 무릎 %.4f(게임 %.3f) 팔꿈치 %.4f(%.3f) 손 접점 %.4f(%.3f) 손끝 %.4f(%.3f)" % (
+            KNEE_SRC, KNEE_Z, LM["elbow"] * SCALE, SH_X + ARM_U, LM["knuckle"] * SCALE, SH_X + ARM_U + ARM_L, LM["tip"] * SCALE, TIP))
+    else:
+        fit_legs(ob)
+        lift_crotch(ob)
+        fit_arms(ob)
     material(ob)
     ob.name = CFG["mesh"]
     ob.data.name = CFG["mesh"]

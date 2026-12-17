@@ -295,8 +295,8 @@
  ],
  "score_ref": {
   "grabs": 11,
-  "quality": 0.827,
-  "spent_per_m": 78.78
+  "quality": 0.825,
+  "spent_per_m": 78.69
  },
  "start_pose": {
   "angle": 0.0,

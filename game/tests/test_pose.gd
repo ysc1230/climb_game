@@ -13,8 +13,9 @@ func test_reach_ranges_follow_joint_limits() -> void:
 	var arm := Tuning.arm_range()
 	# 2026-11-13 더미 몸(docs/39, 팔 0.35/0.38, 다리 0.41/0.40): 무릎 145°에서 다리 최소 0.2438
 	runner.check(_near(leg.x, 0.2438), "다리 최소 %.4f" % leg.x)
-	runner.check(_near(arm.y, 0.7293), "팔 최대는 팔꿈치 5°의 0.7293(명목 0.73보다 작음) %.4f" % arm.y)
-	runner.check(_near(arm.x, 0.1607), "팔 최소는 팔꿈치 155°의 0.1607(명목 0.16보다 큼) %.4f" % arm.x)
+	# 2026-12-18 팔 0.305/0.43(docs/60 §9): 팔꿈치 5°는 0.7343이라 명목 0.73에 묶임, 155°는 0.2005
+	runner.check(_near(arm.y, 0.73), "팔 최대는 명목 0.73(팔꿈치 5°의 0.7343보다 작음) %.4f" % arm.y)
+	runner.check(_near(arm.x, 0.2005), "팔 최소는 팔꿈치 155°의 0.2005(명목 0.16보다 큼) %.4f" % arm.x)
 
 
 func test_doc19_start_pose_arithmetic() -> void:

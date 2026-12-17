@@ -18,6 +18,9 @@ SRC = os.path.join(REPO, "art_source/character/dummy/reference_climber.glb")
 OUT = os.path.join(REPO, "game/art/characters/climber_dummy.glb")
 
 PALM, FINGER_A, FINGER_B = 0.09, 0.035, 0.035   # 손목→손가락 뿌리, 손가락 뿌리→손가락 뼈, 손가락 뼈→손끝
+# 2026-12-18 판정 팔(docs/60): 위팔 0.305, 팔꿈치→손 접점 0.43. 더미 원본(0.35/0.38)의 팔꿈치·손목을 옮기고 팔 덩어리를 따라 옮긴다.
+ARM_U, ARM_L = 0.305, 0.43
+ARM_MAP = {}   # 쪽 → (원본 |x| 기준점, 새 |x| 기준점)
 
 
 def joints(src_rig):
@@ -26,9 +29,11 @@ def joints(src_rig):
     J["head_top"] = Vector((0, 0, 0.81))
     for s, sx in (("L", -1), ("R", 1)):
         J["shoulder_" + s] = b["upperarm_" + s]
-        J["elbow_" + s] = b["forearm_" + s]
-        wrist = b["hand_" + s]
-        J["wrist_" + s] = wrist + Vector((sx * PALM, 0, 0))            # 게임 손 접점 = 손가락 뿌리
+        sh = b["upperarm_" + s]
+        old = [abs(sh.x), abs(b["forearm_" + s].x), abs(b["hand_" + s].x)]
+        J["elbow_" + s] = sh + Vector((sx * ARM_U, 0, 0))
+        J["wrist_" + s] = sh + Vector((sx * (ARM_U + ARM_L), 0, 0))   # 게임 손 접점 = 손가락 뿌리
+        ARM_MAP[s] = (old, [abs(sh.x), abs(sh.x) + ARM_U, abs(sh.x) + ARM_U + ARM_L - PALM])
         J["finger_" + s] = J["wrist_" + s] + Vector((sx * FINGER_A, 0, 0))
         J["hand_" + s] = J["finger_" + s] + Vector((sx * FINGER_B, 0, 0))
         J["hip_" + s] = b["thigh_" + s]
@@ -137,6 +142,14 @@ def main():
         for m in list(o.modifiers):
             o.modifiers.remove(m)
         o.vertex_groups.clear()
+        side = o.name.replace("_shell", "")[-1]
+        if o.name.startswith(("upperarm_", "forearm_")):   # 팔 덩어리를 새 팔꿈치·손목에 맞춰 길이 방향으로 옮긴다
+            src, dst = ARM_MAP[side]
+            for v in o.data.vertices:
+                a = abs(v.co.x)
+                k = 0 if a < src[1] else 1
+                t = (a - src[k]) / (src[k + 1] - src[k])
+                v.co.x = (1 if v.co.x > 0 else -1) * (dst[k] + t * (dst[k + 1] - dst[k]))
         o.data.materials.clear()
         o.data.materials.append(mat)
         groups = {}

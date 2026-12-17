@@ -315,8 +315,8 @@
  "score_gates": [],
  "score_ref": {
   "grabs": 11,
-  "quality": 0.756,
-  "spent_per_m": 53.96
+  "quality": 0.758,
+  "spent_per_m": 53.98
  },
  "start_pose": {
   "angle": 0.0,

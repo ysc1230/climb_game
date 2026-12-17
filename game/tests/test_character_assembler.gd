@@ -11,10 +11,11 @@ var runner
 const TRI_BUDGET := 25000
 ## 뼈 → B안 관절(벽면 x, y). 깊이(z)는 모델 팔·다리 중심선을 따르므로 보지 않는다.
 ## 2026-11-13 더미 몸(docs/39): 어깨 (0.175, 0.49), 팔 0.35/0.38(손 접점 = 손가락 뿌리), 손가락 뼈 +0.035.
+## 2026-12-18(docs/60): 팔 0.305/0.43(base4 실측) → 팔꿈치 0.48, 손 접점 0.91.
 const SPEC := {"pelvis": Vector2(0, 0), "spine": Vector2(0, 0.16), "chest": Vector2(0, 0.37), "neck": Vector2(0, 0.49), "head": Vector2(0, 0.56),
-	"upperarm_R": Vector2(0.175, 0.49), "forearm_R": Vector2(0.525, 0.49), "hand_R": Vector2(0.905, 0.49),
-	"upperarm_L": Vector2(-0.175, 0.49), "hand_L": Vector2(-0.905, 0.49), "thigh_R": Vector2(0.095, 0), "shin_R": Vector2(0.095, -0.41), "foot_R": Vector2(0.095, -0.81)}
-const MODELS := {"male": ["res://art/characters/climber_male_base.glb", "P_body_male"], "dummy": ["res://art/characters/climber_dummy.glb", "P_body_dummy"], "female": ["res://art/characters/climber_female.glb", "P_body_female"], "bald": ["res://art/characters/climber_bald.glb", "P_body_bald"], "ch01": ["res://art/characters/climber_ch01.glb", "P_body_ch01"], "base3": ["res://art/characters/climber_base3.glb", "P_body_base3"]}
+	"upperarm_R": Vector2(0.175, 0.49), "forearm_R": Vector2(0.48, 0.49), "hand_R": Vector2(0.91, 0.49),
+	"upperarm_L": Vector2(-0.175, 0.49), "hand_L": Vector2(-0.91, 0.49), "thigh_R": Vector2(0.095, 0), "shin_R": Vector2(0.095, -0.41), "foot_R": Vector2(0.095, -0.81)}
+const MODELS := {"male": ["res://art/characters/climber_male_base.glb", "P_body_male"], "dummy": ["res://art/characters/climber_dummy.glb", "P_body_dummy"], "female": ["res://art/characters/climber_female.glb", "P_body_female"], "bald": ["res://art/characters/climber_bald.glb", "P_body_bald"], "ch01": ["res://art/characters/climber_ch01.glb", "P_body_ch01"], "base3": ["res://art/characters/climber_base3.glb", "P_body_base3"], "base4": ["res://art/characters/climber_base4.glb", "P_body_base4"]}
 
 ## 남성 기본 착장(2026-11-23, docs/56).
 const MALE_LOOK := {"body": "male", "hair": "hair_bowl", "top": "top_white_tee", "bottom": "pants_jeans", "chalk": "chalk_gray", "shoes": "shoes_velcro"}
@@ -44,7 +45,7 @@ func _fake() -> CharacterAssembler:
 
 func test_catalog_matches_model() -> void:
 	var asm := CharacterAssembler.load_catalog()
-	runner.check(asm.bodies().map(func(b): return b.id) == ["male", "female", "bald", "ch01", "base3", "dummy"], "남성·여성·대머리·짧은 머리·새 캐릭터·더미")
+	runner.check(asm.bodies().map(func(b): return b.id) == ["male", "female", "bald", "ch01", "base3", "base4", "dummy"], "남성·여성·대머리·짧은 머리·새 캐릭터·훈훈한 대머리·더미")
 	runner.check(asm.data.get("slots", []).map(func(x): return x.id) == ["hair", "top", "bottom", "chalk", "shoes"], "슬롯: 헤어·상의·하의·초크백·암벽화(2026-11-23 남성 착장)")
 	runner.check(asm.model_path() == MODELS.male[0], "기본 모델은 남성")
 	for body in MODELS:
@@ -143,7 +144,7 @@ func test_apply_shows_body() -> void:
 		m.free()
 	runner.check(asm.normalize({"hair": "crop"}) == MALE_LOOK, "기본 몸은 남성, 모르는 값은 남성 기본 착장")
 	runner.check(asm.normalize({"body": "bald"}) == {"body": "bald", "hair": "", "top": "base", "bottom": "base", "chalk": "", "shoes": "base"}, "대머리: 옷은 기본, 파츠 없는 슬롯은 빈 값")
-	runner.check(asm.cycle({"body": "male"}, "body", 1) == "female" and asm.cycle({"body": "female"}, "body", 1) == "bald" and asm.cycle({"body": "bald"}, "body", 1) == "ch01" and asm.cycle({"body": "ch01"}, "body", 1) == "base3" and asm.cycle({"body": "base3"}, "body", 1) == "dummy" and asm.cycle({"body": "dummy"}, "body", 1) == "male", "몸 바꾸기")
+	runner.check(asm.cycle({"body": "male"}, "body", 1) == "female" and asm.cycle({"body": "female"}, "body", 1) == "bald" and asm.cycle({"body": "bald"}, "body", 1) == "ch01" and asm.cycle({"body": "ch01"}, "body", 1) == "base3" and asm.cycle({"body": "base3"}, "body", 1) == "base4" and asm.cycle({"body": "base4"}, "body", 1) == "dummy" and asm.cycle({"body": "dummy"}, "body", 1) == "male", "몸 바꾸기")
 	runner.check(asm.model_path("dummy") == MODELS.dummy[0] and asm.model_path("nope") == MODELS.male[0], "몸마다 모델, 모르는 몸은 기본")
 
 
@@ -246,6 +247,10 @@ func test_bald_torso_below_armpit_ignores_arm() -> void:
 	var w3 := arm_weight_below_armpit(m3, "P_body_base3")
 	runner.check(w3 < 0.01, "새 캐릭터: 겨드랑이 아래 몸통 옆은 위팔을 따르지 않는다(최대 %.3f)" % w3)
 	m3.free()
+	var m4 := _model(asm, "base4")
+	var w4 := arm_weight_below_armpit(m4, "P_body_base4")
+	runner.check(w4 < 0.01, "훈훈한 대머리: 겨드랑이 아래 몸통 옆은 위팔을 따르지 않는다(최대 %.3f)" % w4)
+	m4.free()
 
 
 ## 몸 메시에서 상자(x 반폭, y 범위) 안 정점 수. Godot 좌표: y 위(골반 관절 0), x 좌우.

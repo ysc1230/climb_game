@@ -1023,6 +1023,11 @@ static func climber_to_char(t: Dictionary, f: WallProfile, held: Dictionary, vol
 		var to := target - root
 		if to.length() > l1 + l2 - 0.001:
 			target = root + to.normalized() * (l1 + l2 - 0.001)
+		# 옮기는 손발이 가장 굽힌 거리보다 뿌리에 붙지 않게(2026-12-18 팔 0.305/0.43: 두 뼈 차이가 커 손이 어깨에 8cm까지 붙으면
+		# 팔꿈치가 어느 쪽으로 돌아도 지붕 벽 속이었다, docs/60 §9)
+		var near := sqrt(l1 * l1 + l2 * l2 + 2.0 * l1 * l2 * cos(deg_to_rad(Tuning.ELBOW_BEND_DEG.y if PoseSolver.is_hand(limb) else Tuning.KNEE_BEND_DEG.y)))
+		if to.length() < near and to.length() > 0.001:
+			target = root + to.normalized() * near
 		out[ks[1]] = _clear_mid(f, fi, root, target, out[ks[1]], l1, l2, (t[ks[1]] as Vector3).y, vols, up if PoseSolver.is_hand(limb) else Vector3.ZERO, Vector3.ZERO if PoseSolver.is_hand(limb) else back)
 		out[ks[2]] = target
 		if t.has(ks[3]):  # 손끝·발끝도 접힌 벽을 따라 같은 쪽으로(길이 그대로)

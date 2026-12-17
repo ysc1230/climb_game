@@ -664,8 +664,8 @@
  "wall_style": "rock",
  "score_ref": {
   "grabs": 26,
-  "quality": 0.879,
-  "spent_per_m": 73.37
+  "quality": 0.88,
+  "spent_per_m": 74.38
  },
  "score_gates": []
 }

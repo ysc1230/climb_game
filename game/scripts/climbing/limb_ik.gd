@@ -343,6 +343,9 @@ static func _violation(limb: StringName, hand: bool, root: Vector3, mid: Vector3
 			var r := Anatomy.ARM_TWIST if hand else Anatomy.LEG_TWIST
 			var margin := 10.0
 			viol += (maxf(0.0, (r.x + margin) - tw) + maxf(0.0, tw - (r.y - margin))) / TWIST_EXCESS_DEG
+			# 한계 자체를 넘으면 훨씬 무겁게: 다른 제약(팔꿈치 앞·몸통)과 부딪쳐 모든 후보가 위반일 때 한계 밖을 고르지 않게
+			# (2026-12-18 팔 0.305/0.43, docs/60 §9: 어깨 옆 손에서 가장 싼 후보가 −101°였다)
+			viol += (maxf(0.0, r.x - tw) + maxf(0.0, tw - r.y)) * 10.0 / TWIST_EXCESS_DEG
 	viol += maxf(0.0, WALL_MIN_Z - mid.z) * 10.0
 	if hand:
 		if not hang:

@@ -86,7 +86,13 @@ func test_elbow_does_not_wrap_past_rotation_limit() -> void:
 	var sh := pelvis + Vector3(-0.175, 0.49, 0)
 	for hand_off in [Vector3(-0.35, -0.30, 0.05), Vector3(-0.30, -0.05, 0.10)]:
 		var tw := _twists(&"LH", sh, sh + hand_off, Vector3(0, -1, 0), pelvis)
-		runner.check(tw.all(func(v): return is_nan(v) or v > 0.0), "팔꿈치가 아래(바깥돌림)에서 위(안쪽돌림)로 한 바퀴 넘어가지 않음 %s" % [tw.slice(0, 6)])
+		# 2026-12-18(docs/60 §9) 팔 0.305/0.43: 이 손 자리는 모든 굽힘이 위반이라 가장 싼 쪽이 안쪽돌림이 됐다. 중립(0°)을 지나는 건
+		# 한 바퀴가 아니므로 원래 뜻대로 ±180°를 건너뛰는지만 본다.
+		var wrapped := false
+		for i in range(1, tw.size()):
+			if not is_nan(tw[i]) and not is_nan(tw[i - 1]) and absf(tw[i] - tw[i - 1]) > 180.0:
+				wrapped = true
+		runner.check(not wrapped, "팔꿈치가 ±180°를 건너 한 바퀴 넘어가지 않음 %s" % [tw.slice(0, 6)])
 		runner.check(Anatomy.twist_ok(&"LH", tw[-1]), "어깨 돌림 한계 안에 머묾 %.0f°" % tw[-1])
 
 
