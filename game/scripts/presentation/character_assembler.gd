@@ -123,6 +123,9 @@ static func is_face_material(mname: String) -> bool:
 	return mname.begins_with("M_face") or mname in ["M_eye", "M_mouth", "M_pupil"]
 
 
+const OUTLINE_DEPTH_PUSH := 0.04  # 텍스처 캐릭터 윤곽 껍데기를 카메라 반대로 미는 거리(m, docs/60 §11)
+
+
 ## 모델의 모든 메시 표면을 툰 셰이더 + 외곽선으로 바꾼다. 색은 colors[재질 이름]이 있으면 그것, 없으면 glb 기본색.
 static func style(model: Node, toon_shader: Shader, outline_shader: Shader, ink: Color, colors := {}) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
@@ -147,7 +150,9 @@ static func style(model: Node, toon_shader: Shader, outline_shader: Shader, ink:
 			o.set_shader_parameter("ink", ink)
 			o.set_shader_parameter("width", 0.0 if face else 0.012)
 			if tex != null:
-				o.set_shader_parameter("depth_push", 0.025)
+				# 0.04(2026-12-18 사용자 "떨어질때 … 까맣게 몸에서 보이는게 있어"): 착지해 뒤로 누운 자세에서 팔이 몸통 뒤로 가
+				# 어깨 살이 접히면 0.025는 껍데기가 겉면을 뚫어 검은 네모·톱니가 보였다. 0.06은 몸에 붙인 팔과 몸통 사이 선이 사라진다.
+				o.set_shader_parameter("depth_push", OUTLINE_DEPTH_PUSH)
 				o.set_shader_parameter("use_vertex_width", true)
 			t.next_pass = o
 			mi.set_surface_override_material(i, t)
