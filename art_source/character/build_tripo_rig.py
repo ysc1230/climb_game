@@ -22,7 +22,7 @@
 """
 import bpy, math, os
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 REPO = os.path.expanduser("~/Projects/climb_game")
 CHAR = os.environ.get("TRIPO_CHAR", "male")
@@ -126,6 +126,9 @@ CFGS = {
               "finger_len": 0.076,
               "crotch_lift": 0.0,
               "no_fit": True,
+              # 2026-12-18(docs/60 §12.2): 살 가중치는 Tripo 자동 리깅 v3.0(task ad909760, spec mixamo)에서 옮긴다.
+              # 뼈 자리는 그대로 판정 몸(joints). 어깨·사타구니가 손으로 정한 가중치보다 매끈했다.
+              "weights_src": "art_source/character/base4/tripo_rig_v3/rigged.glb",
               "tris": 24000, "tex_size": 2048},
 }
 # 남성 기본 착장(2026-11-23, docs/56): 대머리 v2 몸 + 머리카락·흰 티·청바지·암벽화·초크백(build_outfit). 몸 메시는 덮인 곳을 지운 P_body_male.
@@ -636,15 +639,95 @@ def torso_weights(z):
 CHALK_IDX = set()
 
 
+## Tripo(mixamo 이름) 가중치 → 게임 뼈. 손바닥(Hand)과 엄지는 아래팔(게임 손 접점 = 손가락 뿌리, 손바닥은 아래팔과 한 덩어리),
+## 손가락 첫 마디는 hand, 나머지 마디는 finger. 위팔·허벅지는 비틀림 나눔 뼈로 길이를 따라 나눈다(docs/60 §10).
+## 쇄골(Shoulder)은 가슴. Tripo 리그도 게임 자세에서 쇄골을 돌리지 않는다.
+def tripo_bone(name, p):
+    n = name.split(":")[-1]
+    side = "L" if n.startswith("Left") else ("R" if n.startswith("Right") else "")
+    core = n[4:] if side == "L" else (n[5:] if side == "R" else n)
+    if not side:
+        return {"Hips": {"pelvis": 1.0}, "Spine": {"spine": 1.0}, "Spine1": {"spine": 1.0}, "Spine2": {"chest": 1.0},
+                "Neck": {"neck": 1.0}, "Head": {"head": 1.0}, "HeadTop_End": {"head": 1.0}}.get(core, {"chest": 1.0})
+    if core == "Shoulder":   # 쇄골 살은 가슴(armsw로 주면 팔을 들 때 목 옆이 팔 쪽으로 끌려 올라갔다)
+        return {"chest": 1.0}
+    if core == "Arm":
+        return twist_chain(ramp(abs(p.x), 0.22, SH_X + ARM_U - 0.04), side, ("armtw", "upperarm_"))
+    if core in ("ForeArm", "Hand") or core.startswith("HandThumb"):
+        return {"forearm_" + side: 1.0}
+    if core.startswith("Hand"):
+        return {("hand_" if core.endswith("1") else "finger_") + side: 1.0}
+    if core == "UpLeg":
+        return thigh_part(p.z, side)
+    if core == "Leg":
+        return {"shin_" + side: 1.0}
+    return {"foot_" + side: 1.0}   # Foot, ToeBase, Toe_End
+
+
+def tripo_weights(ob):
+    """CFG weights_src(같은 Tripo 원본을 리깅한 glb)의 가중치를 놓은 메시로 옮긴다. 정점 → {Tripo 뼈: 무게}."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(REPO, CFG["weights_src"]))
+    new = [o for o in bpy.data.objects if o not in before]
+    src = max((o for o in new if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+    mw = src.matrix_world.copy()
+    src.parent = None
+    src.matrix_world = mw
+    for m in list(src.modifiers):
+        src.modifiers.remove(m)
+    # place()와 같은 돌림·크기, 그 뒤 바닥(z 최소)과 좌우·앞뒤 가운데를 놓은 몸에 맞춘다(원본과 메시가 같다)
+    src.matrix_world = Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Scale(SCALE, 4) @ src.matrix_world
+    bpy.context.view_layer.update()
+    def box(o):
+        c = [o.matrix_world @ Vector(b) for b in o.bound_box]
+        return Vector((min(v.x for v in c), min(v.y for v in c), min(v.z for v in c))), Vector((max(v.x for v in c), max(v.y for v in c), max(v.z for v in c)))
+    a0, a1 = box(src)
+    b0, b1 = box(ob)
+    src.matrix_world = Matrix.Translation(Vector(((b0.x + b1.x - a0.x - a1.x) / 2, (b0.y + b1.y - a0.y - a1.y) / 2, b0.z - a0.z))) @ src.matrix_world
+    bpy.context.view_layer.update()
+    print("TRIPO_WEIGHTS: 맞춘 상자 차이", tuple(round(v, 4) for v in (box(src)[1] - b1)))
+    for g in src.vertex_groups:
+        ob.vertex_groups.new(name=g.name)
+    dt = ob.modifiers.new("tw", "DATA_TRANSFER")
+    dt.object = src
+    dt.use_vert_data = True
+    dt.data_types_verts = {"VGROUP_WEIGHTS"}
+    dt.vert_mapping = "POLYINTERP_NEAREST"
+    dt.layers_vgroup_select_src = "ALL"
+    dt.layers_vgroup_select_dst = "NAME"
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier="tw")
+    names = {g.index: g.name for g in ob.vertex_groups}
+    out = []
+    for v in ob.data.vertices:
+        out.append({names[e.group]: e.weight for e in v.groups if e.weight > 1e-4})
+    for g in list(ob.vertex_groups):
+        ob.vertex_groups.remove(g)
+    for o in new:
+        bpy.data.objects.remove(o, do_unlink=True)
+    # 왼쪽(Left*)이 게임 L(x < 0)인지 확인
+    lx = [ob.data.vertices[i].co.x for i, w in enumerate(out) if w.get("mixamorig:LeftForeArm", 0) > 0.9]
+    assert lx and sum(lx) / len(lx) < 0, "Tripo Left가 x > 0: 좌우가 뒤집혔다"
+    return out
+
+
 def skin(ob, rig):
     ob.parent = rig
     mod = ob.modifiers.new("Armature", "ARMATURE")
     mod.object = rig
+    tw = tripo_weights(ob) if CFG.get("weights_src") else None
     groups = {}
     for b in rig.data.bones:
         groups[b.name] = ob.vertex_groups.new(name=b.name)
     for v in ob.data.vertices:
-        w = {"pelvis": 1.0} if (v.index in CHALK_IDX or is_chalk(*orig(v))) else weights_for(v.co)   # 초크백 판별은 원래 모양으로
+        if v.index in CHALK_IDX or is_chalk(*orig(v)):   # 초크백 판별은 원래 모양으로
+            w = {"pelvis": 1.0}
+        elif tw is not None and tw[v.index]:
+            w = {}
+            for tb, val in tw[v.index].items():
+                mix(w, tripo_bone(tb, v.co), val)
+        else:
+            w = weights_for(v.co)
         tot = sum(w.values())
         for name, val in w.items():
             if val / tot > 0.001:

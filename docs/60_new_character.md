@@ -170,3 +170,39 @@
 - 뼈 이름을 맞춘다.
 - 손 회전 중심(손목과 접점)을 정한다.
 - 다리 합 길이(+1.4cm)를 판정 검사 안으로 맞춘다.
+
+### 12.2 base4에 Tripo v3.0 가중치 적용 (0.94)
+
+사용자: "그렇게 하자".
+
+**방법**
+- `build_tripo_rig.py`에 `weights_src`를 추가했다. 뼈 자리는 지금 판정 몸(joints) 그대로 두고, 살 가중치만 Tripo v3.0 리깅 glb에서 옮긴다.
+- 옮기는 방법은 Blender Data Transfer(가장 가까운 면 보간)다.
+- 같은 원본이라 놓은 뒤 상자를 맞추면 어긋남이 0.2mm였다. 좌우(Left는 x < 0)는 assert로 확인한다.
+
+**뼈 대응**
+
+| Tripo | 게임 |
+|---|---|
+| Hips | pelvis |
+| Spine·Spine1 | spine |
+| Spine2 | chest |
+| Neck | neck |
+| Head | head |
+| Shoulder(쇄골) | chest |
+| Arm(위팔) | 비틀림 나눔 사슬(armtw0 → armtw1 → upperarm, §10) |
+| ForeArm·Hand(손바닥)·엄지 | forearm |
+| 손가락 첫 마디 | hand |
+| 손가락 나머지 마디 | finger |
+| UpLeg(허벅지) | 비틀림 나눔 사슬(legtw) |
+| Leg | shin |
+| Foot·Toe | foot |
+
+- 손바닥은 게임에서 아래팔과 한 덩어리다(손 접점 = 손가락 뿌리).
+- 쇄골을 armsw로 주면 팔을 들 때 목 옆이 팔 쪽으로 끌려 올라가서 chest로 바꿨다.
+- hiphelp는 가중치 없이 남는다.
+
+**확인**
+- Blender 같은 자세 렌더(매달림·팔 교차·쪼그림): 어깨 모서리와 사타구니 파임이 없어지고 Tripo 리그와 거의 같다.
+- 게임 낙하 캡처(중간 v2, 높음 v2): 누운 착지에서 보이던 목·어깨의 검은 톱니가 없어졌다.
+- 주의: glb를 바꾼 뒤 `godot --headless --path game --import`를 돌려야 게임·시험이 새 모델을 쓴다. 안 돌리면 .godot/imported의 옛 것을 쓴다.
