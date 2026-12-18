@@ -504,6 +504,14 @@ def armature(J):
     for s in "LR":
         J["hiphelp_end_" + s] = J["hip_" + s] + (J["knee_" + s] - J["hip_" + s]) * 0.4
         bone("hiphelp_" + s, "hip_" + s, "hiphelp_end_" + s, "pelvis")
+    # 비틀림 나눔 뼈(docs/60 §10, RigPose.TWIST_HELPERS): 위팔·허벅지와 같은 방향, 길이 절반. 0은 비틀림 0, 1은 절반.
+    for s in "LR":
+        J["armtw_end_" + s] = (J["shoulder_" + s] + J["elbow_" + s]) * 0.5
+        J["legtw_end_" + s] = (J["hip_" + s] + J["knee_" + s]) * 0.5
+        bone("armsw_" + s, "shoulder_" + s, "armtw_end_" + s, "chest")   # 흔듦 절반(어깨 살)
+        for k in "01":
+            bone("armtw" + k + "_" + s, "shoulder_" + s, "armtw_end_" + s, "chest")
+            bone("legtw" + k + "_" + s, "hip_" + s, "legtw_end_" + s, "pelvis")
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
 
@@ -518,6 +526,21 @@ def ramp(v, a, b):
 def blend(w, lo_bone, hi_bone, t):
     w[lo_bone] = w.get(lo_bone, 0.0) + (1.0 - t)
     w[hi_bone] = w.get(hi_bone, 0.0) + t
+
+
+def twist_chain(u, s, kind):
+    """팔·다리 길이를 따라 비틀림 0 → 절반 → 본뼈(u 0 → 1). kind: ("armtw", "upperarm_") 또는 ("legtw", "thigh_")."""
+    w = {}
+    if u < 0.5:
+        blend(w, kind[0] + "0_" + s, kind[0] + "1_" + s, u * 2.0)
+    else:
+        blend(w, kind[0] + "1_" + s, kind[1] + s, u * 2.0 - 1.0)
+    return w
+
+
+def mix(w, part, k):
+    for b, val in part.items():
+        w[b] = w.get(b, 0.0) + val * k
 
 
 def weights_for(p):
@@ -539,11 +562,16 @@ def weights_for(p):
             t = ramp(ax, 0.13, 0.22) * ramp(z, ARMPIT - 0.01, ARMPIT + 0.05)
             for k, val in torso_weights(z).items():
                 w[k] = w.get(k, 0.0) + val * (1.0 - t)
-            w["upperarm_" + s] = w.get("upperarm_" + s, 0.0) + t
+            mix(w, shoulder_part(ax, s), t)
         elif ax < 0.22:
-            blend(w, "chest", "upperarm_" + s, ramp(ax, 0.13, 0.22))
+            t = ramp(ax, 0.13, 0.22)
+            w["chest"] = 1.0 - t
+            mix(w, shoulder_part(ax, s), t)
         elif ax < SH_X + ARM_U + 0.04:
-            blend(w, "upperarm_" + s, "forearm_" + s, ramp(ax, SH_X + ARM_U - 0.04, SH_X + ARM_U + 0.04))
+            # 어깨(0.22) → 팔꿈치 앞: 비틀림을 나눠 받고, 팔꿈치 ±0.04는 위팔 ↔ 아래팔
+            e = ramp(ax, SH_X + ARM_U - 0.04, SH_X + ARM_U + 0.04)
+            mix(w, twist_chain(ramp(ax, 0.22, SH_X + ARM_U - 0.04), s, ("armtw", "upperarm_")), 1.0 - e)
+            w["forearm_" + s] = w.get("forearm_" + s, 0.0) + e
         elif ax < SH_X + ARM_U + ARM_L:
             w["forearm_" + s] = 1.0
         elif ax < SH_X + ARM_U + ARM_L + HAND_A:
@@ -568,17 +596,31 @@ def weights_for(p):
                 if t < 0.5:
                     blend(part, "pelvis", "hiphelp_" + side, t * 2.0)
                 else:
-                    blend(part, "hiphelp_" + side, "thigh_" + side, t * 2.0 - 1.0)
-                for k, val in part.items():
-                    w[k] = w.get(k, 0.0) + val * f
+                    part["hiphelp_" + side] = 2.0 - t * 2.0
+                    mix(part, thigh_part(z, side), t * 2.0 - 1.0)
+                mix(w, part, f)
         elif z > knee - 0.05:
-            blend(w, "thigh_" + s, "shin_" + s, ramp(-z, -knee - 0.05, -knee + 0.05))
+            k = ramp(-z, -knee - 0.05, -knee + 0.05)
+            mix(w, thigh_part(z, s), 1.0 - k)
+            w["shin_" + s] = w.get("shin_" + s, 0.0) + k
         elif z > ankle + 0.03:
             w["shin_" + s] = 1.0
         else:
             blend(w, "shin_" + s, "foot_" + s, ramp(-z, -ankle - 0.03, -ankle + 0.01))
         return w
     return torso_weights(z)
+
+
+def shoulder_part(ax, s):
+    """어깨 살(가슴 쪽 섞임 안): 어깨 관절 안쪽은 흔듦 절반 뼈, 바깥(0.22)으로 갈수록 비틀림 0 뼈."""
+    w = {}
+    blend(w, "armsw_" + s, "armtw0_" + s, ramp(ax, 0.15, 0.22))
+    return w
+
+
+def thigh_part(z, s):
+    """허벅지 살: 엉덩이 섞임 끝(HIP_RAISE − BLEND_BELOW) → 무릎 위(KNEE_Z + 0.05)로 비틀림 0 → 본뼈."""
+    return twist_chain(ramp(-z, -(HIP_RAISE - BLEND_BELOW), -(KNEE_Z + 0.05)), s, ("legtw", "thigh_"))
 
 
 def torso_weights(z):

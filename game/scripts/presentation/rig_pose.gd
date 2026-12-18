@@ -36,6 +36,17 @@ const ANTIPARALLEL_DOT := -0.995
 ## 보조 뼈 → [부모 쪽 뼈, 자식 쪽 뼈]. 모델에 없으면 건너뛴다.
 const HELPERS := {"hiphelp_L": ["pelvis", "thigh_L"], "hiphelp_R": ["pelvis", "thigh_R"]}
 const HELPER_SHARE := 0.5
+## 비틀림 나눔 뼈(docs/60 §10): 위팔·허벅지의 흔듦(방향)은 다 따르고 길이축 비틀림은 [2]만큼만 따른다. 모델이 어깨·엉덩이
+## 쪽 살을 0, 가운데를 0.5, 팔꿈치·무릎 쪽을 본뼈(1)로 이어 비틀림이 팔·다리 길이를 따라 나뉜다. 2026-12-18 사용자:
+## "어깨가 왜이렇게 각져있어 … 팔을 교차했을때 뾰족하게 어깨에 뭐가 튀어나와" — 매달린 자세에서 위팔이 82°, 허벅지가 64°
+## 비틀려 어깨세모근·엉덩이 살이 통째로 같이 돌았다. 모델에 없으면 건너뛴다.
+## [3]은 흔듦 비중(없으면 1): armsw는 가슴과 위팔 사이 어깨 살이 흔듦의 절반만 따라, 팔을 몸 앞으로 크게 돌려도
+## (교차) 가슴↔위팔 섞임이 한 번에 접혀 어깨 끝이 뾰족하게 튀지 않는다(엉덩이 보조 뼈와 같은 생각).
+const TWIST_HELPERS := {"armsw_L": ["chest", "upperarm_L", 0.0, 0.5], "armsw_R": ["chest", "upperarm_R", 0.0, 0.5],
+	"armtw0_L": ["chest", "upperarm_L", 0.0], "armtw1_L": ["chest", "upperarm_L", 0.5],
+	"armtw0_R": ["chest", "upperarm_R", 0.0], "armtw1_R": ["chest", "upperarm_R", 0.5],
+	"legtw0_L": ["pelvis", "thigh_L", 0.0], "legtw1_L": ["pelvis", "thigh_L", 0.5],
+	"legtw0_R": ["pelvis", "thigh_R", 0.0], "legtw1_R": ["pelvis", "thigh_R", 0.5]}
 ## 골반 기울기(docs/37 2단계): 허벅지가 옆으로 PELVIS_TILT_FROM° 넘게 벌어지면 골반 뼈가 그 다리 쪽을 들어 올린다
 ## (PELVIS_TILT_FULL°에서 최대 PELVIS_TILT_MAX°). 허리·허벅지 뼈는 관절 위치를 그대로 따르므로 가슴과 관절은 안 바뀐다.
 const PELVIS_TILT_FROM := 45.0
@@ -57,7 +68,7 @@ var _last := {}        # 뼈 -> Basis (직전 결과, 퇴화 시 유지용)
 ## rest_poses: 뼈 -> Transform3D(휴지 전역). rest_joints: 관절 키 -> 휴지 위치.
 ## 끝 관절이 rest_joints에 없으면(말단) 뼈의 Y축을 길이축으로 쓴다.
 func setup(rest_poses: Dictionary, rest_joints: Dictionary) -> void:
-	for name in HELPERS:
+	for name in HELPERS.keys() + TWIST_HELPERS.keys():
 		if rest_poses.has(name):
 			rest_basis[name] = (rest_poses[name] as Transform3D).basis.orthonormalized()
 	for entry in BONES:
@@ -101,6 +112,7 @@ func setup_from_skeleton(skeleton: Skeleton3D) -> void:
 static func bone_names() -> Array:
 	var names := RigPose.BONES.map(func(e): return e[0])
 	names.append_array(HELPERS.keys())
+	names.append_array(TWIST_HELPERS.keys())
 	return names
 
 
@@ -193,6 +205,18 @@ func solve(joints: Dictionary, roll_deg: float, yaw_deg: float = 0.0, free_feet 
 			var sw: Dictionary = arc(d0, d1)
 			var half: Quaternion = Quaternion.IDENTITY.slerp(sw.q, HELPER_SHARE) if sw.ok else Quaternion.IDENTITY
 			out[name] = Transform3D(Basis(half * a) * rest_basis[name], out[pair[1]].origin)
+	for name in TWIST_HELPERS:
+		var tw: Array = TWIST_HELPERS[name]
+		if rest_basis.has(name) and out.has(tw[0]) and out.has(tw[1]):
+			var a := Quaternion((out[tw[0]].basis * rest_basis[tw[0]].inverse()).orthonormalized())
+			var full := Quaternion((out[tw[1]].basis * rest_basis[tw[1]].inverse()).orthonormalized())
+			var sw: Dictionary = arc((a * rest_dir[tw[1]]).normalized(), (full * rest_dir[tw[1]]).normalized())
+			var swung: Quaternion = sw.q * a if sw.ok else full
+			# full과 swung은 길이축을 같은 곳으로 보내므로 둘의 차이는 지금 길이축 둘레 비틀림뿐
+			if tw.size() > 3 and sw.ok:
+				swung = Quaternion.IDENTITY.slerp(sw.q, float(tw[3])) * a  # 흔듦 일부만(비틀림 0)
+			var q: Quaternion = Quaternion.IDENTITY.slerp(full * swung.inverse(), float(tw[2])) * swung
+			out[name] = Transform3D(Basis(q) * rest_basis[name], out[tw[1]].origin)
 	return out
 
 

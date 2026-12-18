@@ -370,6 +370,33 @@ func test_pelvis_tilt() -> void:
 	runner.check(absf(RigPose.pelvis_tilt_deg(j, Basis.IDENTITY) + RigPose.PELVIS_TILT_MAX) < 0.01, "왼다리 수평 → −15°")
 
 
+## docs/60 §10: 비틀림 나눔 뼈. 허벅지가 길이축으로 비틀리면 legtw0은 흔듦만(비틀림 0), legtw1은 비틀림 절반을 따른다.
+func test_twist_helpers_split_twist() -> void:
+	var j := {"pelvis": Vector3(0, 1, 0.28), "spine": Vector3(0, 1.22, 0.28), "chest": Vector3(0, 1.44, 0.28)}
+	for s in ["L", "R"]:
+		var sx := -1.0 if s == "L" else 1.0
+		j["hip_" + s] = Vector3(sx * 0.10, 1.0, 0.28)
+		j["knee_" + s] = j["hip_" + s] + Vector3(0, -0.40, 0)
+		j["ankle_" + s] = j["knee_" + s] + Vector3(0, -0.38, 0)
+		j["toe_" + s] = j["ankle_" + s] + Vector3(0, -0.05, -0.15)
+	var rest := {}
+	for entry in RigPose.BONES:
+		if j.has(entry[2]) and j.has(entry[3]):
+			rest[entry[0]] = Transform3D(Basis.IDENTITY, j[entry[2]])
+	for name in ["legtw0_R", "legtw1_R"]:
+		rest[name] = Transform3D(Basis.IDENTITY, j.hip_R)
+	var rig := RigPose.new()
+	rig.setup(rest, j)
+	j.ankle_R = j.knee_R + Vector3(0.30, 0.10, 0.0)  # 허벅지는 그대로 아래, 무릎을 옆으로 굽힘 → 허벅지가 길이축으로 비틀림
+	var f := rig.solve(j, 0.0)
+	var tw := Quaternion(f.legtw0_R.basis).angle_to(Quaternion(f.thigh_R.basis))
+	runner.check(tw > deg_to_rad(45), "허벅지 비틀림 %.0f°" % rad_to_deg(tw))
+	runner.check(Quaternion(f.pelvis.basis).angle_to(Quaternion(f.legtw0_R.basis)) < 0.01, "legtw0은 비틀림을 안 따름")
+	var a := Quaternion(f.legtw0_R.basis).angle_to(Quaternion(f.legtw1_R.basis))
+	runner.check(absf(a - tw * 0.5) < 0.01, "legtw1은 비틀림 절반 %.0f°/%.0f°" % [rad_to_deg(a), rad_to_deg(tw)])
+	runner.check(f.legtw1_R.basis.y.normalized().dot(f.thigh_R.basis.y.normalized()) > 0.999, "방향은 허벅지와 같음")
+
+
 ## docs/37 4단계: 엉덩이 보조 뼈는 골반과 허벅지 회전의 중간으로 돌고, 위치는 엉덩이 관절이다.
 func test_hip_helper_halfway() -> void:
 	var j := {"pelvis": Vector3(0, 1, 0.28), "spine": Vector3(0, 1.22, 0.28), "chest": Vector3(0, 1.44, 0.28)}
