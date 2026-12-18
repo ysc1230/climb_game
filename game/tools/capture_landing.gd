@@ -1,12 +1,13 @@
 extends SceneTree
 ## 착지 동작 화면 확인용: 지금 자세를 높이 올려 떨어뜨린다(FallSim 낮음·중간·높음).
-## godot --path game --resolution 1600x720 --script res://tools/capture_landing.gd -- <out_prefix> <올릴 m>
+## godot --path game --resolution 1600x720 --script res://tools/capture_landing.gd -- <out_prefix> <올릴 m> [변형 번호]
 
 var play: Node
 var frame := 0
 var prefix := "user://landing"
 var lift := 2.2
 var t0 := -1
+var pick := 0
 
 
 func _initialize() -> void:
@@ -15,6 +16,8 @@ func _initialize() -> void:
 		prefix = args[0]
 	if args.size() > 1:
 		lift = float(args[1])
+	if args.size() > 2:
+		pick = int(args[2])
 
 
 func _shot(name: String) -> void:
@@ -44,6 +47,7 @@ func _process(_d: float) -> bool:
 			if play._last_t[k] is Vector3:
 				pts[k] = (play._last_t[k] as Vector3) + Vector3(0, lift, 0)
 		play.fall_sim = FallSim.new()
+		play.fall_sim.variant = pick
 		play.fall_sim.start(pts, Vector3.ZERO, {}, play.MAT_TOP_Y, play.WALL_Z)
 		print("kind %s" % play.fall_sim.kind())
 		t0 = frame

@@ -906,6 +906,7 @@ func _fall_targets(delta: float) -> Dictionary:
 			pins["hand_" + s] = at
 			pins["wrist_" + s] = at
 		fall_sim = FallSim.new()
+		fall_sim.variant = randi()  # 일어나는 동작 변형을 떨어질 때마다 고른다(2026-12-18)
 		fall_sim.start(_to_world(_last_t), fold.basis_at(_char_s) * (req.vel as Vector3), pins, MAT_TOP_Y, WALL_Z, 0.0, fold.world_profile(WALL_Z))
 		fall_sim.set_volumes(fold, logic.route.volumes)  # 떨어지는 몸이 볼륨을 뚫지 않게(2026-11-28)
 		logic.fall_request = {}

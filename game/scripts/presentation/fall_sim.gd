@@ -34,13 +34,53 @@ const SIT := {"h": 0.14, "dz": 0.3, "lean": 25.0, "fz": -0.15, "fy": 0.0, "arm":
 const SIT_SHAKE := {"h": 0.14, "dz": 0.3, "lean": 15.0, "fz": -0.15, "fy": 0.0, "arm": Vector3(0.4, -0.6, 0.6), "head": -5.0, "shake": 1.0}
 const LIE := {"h": 0.15, "dz": 0.45, "lean": 70.0, "fz": 0.1, "fy": 0.3, "arm": Vector3(0.85, -0.2, 0.2), "head": -15.0, "shake": 0.0}
 const CROUCH := {"h": 0.55, "dz": 0.12, "lean": -25.0, "fz": 0.0, "fy": 0.0, "arm": Vector3(0.2, -0.4, -0.8), "head": 0.0, "shake": 0.0}
-## 종류별 [열쇠 자세, 그 자세까지 걸리는 초].
+## 2026-12-18 사용자: "일어나는 모션이 너무 어색해 … 모션을 다양하게", "실제 사람들의 매트 위에 떨어지는 상황들을 확인해".
+## 실제 낙하(볼더링 부상 245명 설문 Beurienne 2025, 실제 낙하 40회 영상 Carretier 2026): 73%가 발로 착지해 발로 끝난다
+## (그대로 섬 34%, 기울어 균형을 잃음 39%). 등·배로 닿음 6%, 엉덩이 5%. 영상에서 "발로 닿고 구름"은 40회 중 13회.
+## 그래서 눕는 것은 일부 변형만, 대부분은 무릎으로 받고 한 발 물러서거나 손을 뒤로 짚으며 균형을 잡는다. 오래 누워 있지 않는다.
+## 한쪽씩 다른 자세(armL/R·reachL/R·fzL/R·fyL/R), 몸 옆 기울기(side, 도, + 오른쪽 x+로), 팔 털기(wag)를 더했다.
+## 없는 값은 _full이 공통 값(arm·fz·fy)으로 채운다. 머리에 두 손을 얹는 자세는 팔이 가슴을 가로질러 경례처럼 보여 뺐다.
+const STEP_BACK := {"h": 0.95, "dz": 0.06, "lean": 6.0, "fz": 0.0, "fy": 0.0, "fzR": 0.3, "arm": Vector3(0.45, -0.85, -0.1), "head": 0.0, "shake": 0.0}
+## 균형을 잃고 뒤로 기울어 한 발 물러서며 한 손을 뒤 매트에 짚는다(다른 손은 앞으로 뻗어 균형).
+const STAGGER := {"h": 0.6, "dz": 0.14, "lean": 14.0, "fz": 0.0, "fy": 0.0, "fzR": 0.36,
+	"armL": Vector3(0.25, 0.05, -0.95), "armR": Vector3(0.3, -0.8, 0.5), "head": -5.0, "shake": 0.0}
+const SHAKE := {"h": 1.0, "dz": 0.03, "lean": 3.0, "fz": 0.0, "fy": 0.0, "arm": Vector3(0.22, -1.0, 0.0), "head": 12.0, "shake": 0.0, "wag": 1.0}
+const HIPS := {"h": 1.0, "dz": 0.04, "lean": 2.0, "fz": 0.0, "fy": 0.0, "arm": Vector3(0.2, -0.98, 0.12), "reachL": 0.72, "reachR": 0.72, "head": 5.0, "shake": 0.0}
+const HIPS_LOOK := {"h": 1.0, "dz": 0.05, "lean": 4.0, "fz": 0.0, "fy": 0.0, "arm": Vector3(0.2, -0.98, 0.12), "reachL": 0.72, "reachR": 0.72, "head": 30.0, "shake": 0.0}
+const ROCK := {"h": 0.45, "dz": 0.1, "lean": -38.0, "fz": 0.0, "fy": 0.0, "arm": Vector3(0.15, -0.1, -1.0), "head": 5.0, "shake": 0.0}
+const LEAN_BACK := {"h": 0.13, "dz": 0.32, "lean": 38.0, "fz": -0.2, "fy": 0.0, "arm": Vector3(0.35, -0.7, 0.65), "head": 0.0, "shake": 0.0}
+const LEAN_BACK_LOOK := {"h": 0.13, "dz": 0.32, "lean": 35.0, "fz": -0.22, "fy": 0.0, "arm": Vector3(0.35, -0.7, 0.65), "head": 28.0, "shake": 0.0}
+const KNEEL := {"h": 0.52, "dz": 0.14, "lean": -18.0, "side": -8.0, "fz": 0.0, "fy": 0.0, "fzL": -0.22, "fzR": 0.34, "fyR": 0.0,
+	"armL": Vector3(0.05, -0.75, -0.65), "reachL": 0.8, "armR": Vector3(0.25, -1.0, -0.15), "head": 0.0, "shake": 0.0}
+const SIDE := {"h": 0.2, "dz": 0.38, "lean": 35.0, "side": -40.0, "fz": -0.05, "fy": 0.05, "fzL": 0.05, "fyL": 0.0,
+	"armL": Vector3(0.6, -0.8, 0.1), "armR": Vector3(-0.2, -0.8, -0.55), "head": 0.0, "shake": 0.0}
+const ALLFOURS := {"h": 0.45, "dz": 0.22, "lean": -50.0, "fz": 0.3, "fy": 0.0, "arm": Vector3(0.15, -1.0, -0.25), "head": 10.0, "shake": 0.0}
+## 종류별 [[열쇠 자세, 그 자세까지 걸리는 초], …]의 변형들. 떨어질 때마다 하나를 고른다(variant).
+## 낮음: 발로 섬 / 균형 잃고 한 발 물러섬 / 서서 허리에 손. 중간: 균형 잃고 손 짚음 / 발로 닿고 굴러 앞으로 흔들어 섬 /
+## 엉덩이로 앉아 손 짚고 올려다봄 → 한 무릎 꿇고 섬. 높음: 뒤로 굴러 잠깐 누움 / 균형 잃고 엉덩이로 앉음 / 굴러 옆으로 돌아 일어섬.
 const SEQ := {
-	&"low": [[SQUAT, 0.16], [STAND, 0.4], [LOOK, 0.3], [LOOK, 0.25]],
-	&"mid": [[SQUAT_DEEP, 0.12], [SIT, 0.2], [LIE, 0.22], [SIT, 0.3], [CROUCH, 0.28], [STAND, 0.35]],
-	&"high": [[SQUAT_DEEP, 0.1], [SIT, 0.15], [LIE, 0.2], [LIE, 0.5], [SIT_SHAKE, 0.4], [CROUCH, 0.3], [STAND, 0.4]],
+	&"low": [
+		[[SQUAT, 0.16], [STAND, 0.4], [LOOK, 0.3], [LOOK, 0.25]],
+		[[SQUAT, 0.16], [STEP_BACK, 0.3], [STAND, 0.25], [SHAKE, 0.3], [SHAKE, 0.3]],
+		[[SQUAT, 0.16], [STAND, 0.33], [HIPS, 0.3], [HIPS_LOOK, 0.4]],
+	],
+	&"mid": [
+		[[SQUAT_DEEP, 0.12], [STAGGER, 0.22], [STAGGER, 0.15], [CROUCH, 0.3], [STAND, 0.35], [LOOK, 0.35]],
+		[[SQUAT_DEEP, 0.12], [SIT, 0.2], [LIE, 0.22], [SIT, 0.16], [ROCK, 0.22], [STAND, 0.35], [SHAKE, 0.4]],
+		[[SQUAT_DEEP, 0.12], [SIT, 0.22], [LEAN_BACK, 0.25], [LEAN_BACK_LOOK, 0.4], [KNEEL, 0.4], [STAND, 0.4]],
+	],
+	&"high": [
+		[[SQUAT_DEEP, 0.1], [SIT, 0.15], [LIE, 0.2], [LIE, 0.5], [SIT_SHAKE, 0.4], [CROUCH, 0.3], [STAND, 0.4]],
+		[[SQUAT_DEEP, 0.1], [STAGGER, 0.18], [SIT, 0.2], [LEAN_BACK, 0.3], [LEAN_BACK_LOOK, 0.4], [KNEEL, 0.4], [STAND, 0.4], [HIPS_LOOK, 0.4]],
+		[[SQUAT_DEEP, 0.1], [SIT, 0.15], [LIE, 0.2], [LIE, 0.3], [SIDE, 0.4], [ALLFOURS, 0.4], [KNEEL, 0.35], [STAND, 0.4], [LOOK, 0.35]],
+	],
 }
 
+## 고를 변형(>=0이면 그 번호를 종류의 변형 수로 나눈 나머지). 음수면 시작 자세로 정한다(같은 자세는 같은 장면: 시험용).
+var variant := -1
+var _seq: Array = []
+
+var _AIR_FULL := _full(AIR)
 var elapsed := 0.0
 var _mat := 0.0
 var _wall := 0.0
@@ -89,6 +129,9 @@ func start(points: Dictionary, vel: Vector3, pins: Dictionary, mat_top_y: float,
 	var feet := minf((_start.ankle_L as Vector3).y, (_start.ankle_R as Vector3).y) - ANKLE_H - _mat
 	var drop := maxf(feet, _air_base(_pel).y - _mat)
 	_kind = &"high" if tilt > TILT_HIGH or drop >= MID_MAX else (&"mid" if drop >= LOW_MAX else &"low")
+	_seq = []
+	for k in SEQ[_kind][_pick_index()]:
+		_seq.append([_full(k[0]), float(k[1])])
 	elapsed = 0.0
 	_air_t = 0.0
 	_land_t = -1.0
@@ -125,6 +168,35 @@ func kind() -> StringName:
 	return _kind
 
 
+## 고른 변형 번호(0부터). 종류마다 SEQ[kind] 개수.
+func picked() -> int:
+	return _pick_index()
+
+
+func _pick_index() -> int:
+	var vs: Array = SEQ[_kind]
+	var pick := variant if variant >= 0 else absi(hash(Vector3i((_start.pelvis as Vector3) * 100.0)))
+	return pick % vs.size()
+
+
+## 열쇠 자세의 빠진 값을 채운다(한쪽 값이 없으면 공통 값).
+static func _full(c: Dictionary) -> Dictionary:
+	var o := c.duplicate()
+	if not o.has("side"):
+		o["side"] = 0.0
+	if not o.has("wag"):
+		o["wag"] = 0.0
+	if not o.has("arm"):
+		o["arm"] = o.get("armL", STAND.arm)
+	for s in ["L", "R"]:
+		for k in ["arm", "fz", "fy"]:
+			if not o.has(k + s):
+				o[k + s] = o[k]
+		if not o.has("reach" + s):
+			o["reach" + s] = ARM_BEND_REACH
+	return o
+
+
 func landed() -> bool:
 	return _land_t >= 0.0
 
@@ -148,6 +220,8 @@ func step(dt: float) -> void:
 		_acc -= STEP
 		_tick(STEP)
 	_pos = _fix_ankles(_frame())
+	for k in ["toe_L", "toe_R"]:  # 발목을 고친 발끝이 매트 아래로 몇 mm 들어가지 않게(무릎 꿇은 뒷발)
+		_pos[k] = _clamp_point(_pos[k])
 
 
 func _tick(dt: float) -> void:
@@ -176,7 +250,7 @@ func _tick(dt: float) -> void:
 
 func _total() -> float:
 	var t := 0.0
-	for k in SEQ[_kind]:
+	for k in _seq:
 		t += float(k[1])
 	return t
 
@@ -186,8 +260,8 @@ func _frame() -> Dictionary:
 		return _start.duplicate()
 	if _land_t < 0.0:
 		return _frame_air()
-	var keys: Array = SEQ[_kind]
-	var prev: Dictionary = AIR
+	var keys: Array = _seq
+	var prev: Dictionary = _AIR_FULL
 	var t := _land_t
 	var cur: Dictionary = keys[keys.size() - 1][0]
 	for k in keys:
@@ -205,7 +279,7 @@ func _frame() -> Dictionary:
 
 ## 공중: 시작 자세(골반을 따라 옮김)에서 낙하 자세로 0.2초에 걸쳐 바뀐다.
 func _frame_air() -> Dictionary:
-	var built := _build(_air_base(_pel), AIR, 0.0)
+	var built := _build(_air_base(_pel), _AIR_FULL, 0.0)
 	var w := smoothstep(0.0, 1.0, _air_t / 0.2)
 	var shift: Vector3 = _pel - (_start.pelvis as Vector3)
 	var from := {}
@@ -388,22 +462,28 @@ static func _mix(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 func _build(base: Vector3, c: Dictionary, t: float) -> Dictionary:
 	var L := _len
 	var lean := deg_to_rad(float(c.lean))
-	var u := Vector3(0, cos(lean), sin(lean))
-	var fw := Vector3(0, sin(lean), -cos(lean))  # 몸 앞(벽 쪽)
+	var tilt := Basis(Vector3.BACK, -deg_to_rad(float(c.side)))  # 옆 기울기: + 면 위쪽이 x+로
+	var u := tilt * Vector3(0, cos(lean), sin(lean))
+	var fw := tilt * Vector3(0, sin(lean), -cos(lean))  # 몸 앞(벽 쪽)
+	var rt := tilt * Vector3.RIGHT
 	var pel := base + Vector3(0, maxf(float(c.h) * _stand_h, 0.1), float(c.dz))
 	var p := {"pelvis": pel}
 	p.spine = pel + u * L.spine
 	p.chest = (p.spine as Vector3) + u * L.chest
 	p.neck = (p.chest as Vector3) + u * L.neck
 	var hl := lean + deg_to_rad(float(c.head))
-	var hu := Vector3(sin(t * 22.0) * 0.35 * float(c.shake), cos(hl), sin(hl)).normalized()
+	var hu := tilt * Vector3(sin(t * 22.0) * 0.35 * float(c.shake), cos(hl), sin(hl)).normalized()
 	p.head = (p.neck as Vector3) + hu * L.head
 	p.head_top = (p.head as Vector3) + hu * L.top
-	var arm: Vector3 = c.arm
 	for s in ["L", "R"]:
 		var x := -1.0 if s == "L" else 1.0
-		var sh: Vector3 = (p.neck as Vector3) - u * L.shdrop + Vector3(x * L.shw, 0, 0) + fw * 0.05
+		var arm: Vector3 = c["arm" + s]
+		var sh: Vector3 = (p.neck as Vector3) - u * L.shdrop + rt * (x * L.shw) + fw * 0.05
 		var a := Vector3(arm.x * x, arm.y, arm.z).normalized()
+		var wag := float(c.wag)
+		if wag > 0.0:  # 전완 털기: 늘어뜨린 팔을 좌우·앞뒤로 빠르게 흔든다(양팔 엇박)
+			var ph := t * 24.0 + (0.0 if s == "L" else 1.9)
+			a = (a + Vector3(sin(ph) * 0.22, 0, cos(ph * 1.3) * 0.18) * wag).normalized()
 		# 손이 매트 아래로 가면 팔을 매트 위에 짚게 편다(뼈 길이 그대로)
 		var min_y := clampf((_mat + 0.02 - sh.y) / (L.ua + L.fa + L.hand), -1.0, 1.0)
 		if a.y < min_y:
@@ -418,7 +498,7 @@ func _build(base: Vector3, c: Dictionary, t: float) -> Dictionary:
 			a = Vector3(ax, -sqrt(maxf(room * room - ax * ax, 0.0)), min_z)
 		# 팔꿈치를 살짝 굽힌다(ARM_BEND_REACH): 굽는 쪽은 클라이밍 자세와 같은 선호 방향(LimbIK.arm_pole). 곧은 막대로 두면
 		# 굽는 쪽이 정해지지 않아 자세 사이를 보간할 때 시작 자세의 굽는 쪽(어깨가 비틀린 채)을 그대로 끌고 갔다(docs/59).
-		var d: float = (L.ua + L.fa) * ARM_BEND_REACH
+		var d: float = (L.ua + L.fa) * float(c["reach" + s])
 		var x0: float = clampf((L.ua * L.ua - L.fa * L.fa + d * d) / (2.0 * d), 0.0, L.ua)
 		var pl := LimbIK.arm_pole(a)
 		var pole := Vector3(pl.x * x, pl.y, pl.z)
@@ -427,8 +507,8 @@ func _build(base: Vector3, c: Dictionary, t: float) -> Dictionary:
 		p["elbow_" + s] = sh + a * x0 + (pole.normalized() * sqrt(maxf(L.ua * L.ua - x0 * x0, 0.0)) if pole.length() > 1e-4 else Vector3.ZERO)
 		p["wrist_" + s] = sh + a * d
 		p["hand_" + s] = sh + a * (d + L.hand)
-		var hip := pel + Vector3(x * L.hipw, 0, 0)
-		var ankle := Vector3(base.x + x * maxf(L.hipw, 0.1) * 1.3, base.y + ANKLE_H + float(c.fy), base.z + float(c.fz))
+		var hip: Vector3 = pel + rt * (x * float(L.hipw))
+		var ankle := Vector3(base.x + x * maxf(L.hipw, 0.1) * 1.3, base.y + ANKLE_H + float(c["fy" + s]), base.z + float(c["fz" + s]))
 		var knee := _knee(hip, ankle, L.thigh, L.shin)
 		ankle = knee + (ankle - knee).normalized() * L.shin
 		p["hip_" + s] = hip

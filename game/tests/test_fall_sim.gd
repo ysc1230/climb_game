@@ -42,8 +42,9 @@ func _ok(pts: Dictionary) -> bool:
 	return true
 
 
-func _sim(pelvis_y := 1.2, tilt := 0.0) -> FallSim:
+func _sim(pelvis_y := 1.2, tilt := 0.0, v := -1) -> FallSim:
 	var sim := FallSim.new()
+	sim.variant = v
 	sim.start(_pose(pelvis_y, tilt), Vector3.ZERO, {}, MAT, WALL)
 	return sim
 
@@ -62,8 +63,8 @@ func test_kind_by_drop_height() -> void:
 
 
 func test_every_kind_ends_standing() -> void:
-	for case in [[1.2, 0.0], [2.4, 0.0], [3.4, 0.0], [1.2, 50.0], [0.9, 0.0]]:
-		var sim := _sim(case[0], case[1])
+	for case in _cases([[1.2, 0.0], [2.4, 0.0], [3.4, 0.0], [1.2, 50.0], [0.9, 0.0]]):
+		var sim := _sim(case[0], case[1], case[2])
 		var worst_ok := true
 		for i in 60 * 5:
 			sim.step(1.0 / 60.0)
@@ -75,8 +76,22 @@ func test_every_kind_ends_standing() -> void:
 		runner.check(_standing(sim), "끝에는 서 있음 %s 골반 %s" % [case, sim.points().pelvis])
 
 
+## 사례마다 변형 0..2를 붙인다(일어나는 동작 변형 모두, 2026-12-18).
+func _cases(base: Array) -> Array:
+	var out := []
+	for c in base:
+		for v in 3:
+			out.append([c[0], c[1], v])
+	return out
+
+
 func test_low_crouches_then_stands() -> void:
-	var sim := _sim(1.2)
+	for v in 3:
+		_low_case(v)
+
+
+func _low_case(v: int) -> void:
+	var sim := _sim(1.2, 0.0, v)
 	var lowest := 99.0
 	var landed_at := -1.0
 	for i in 60 * 4:
@@ -87,12 +102,17 @@ func test_low_crouches_then_stands() -> void:
 			lowest = minf(lowest, (sim.points().pelvis as Vector3).y)
 		if sim.done():
 			break
-	runner.check(lowest < MAT + 0.75 and lowest > MAT + 0.4, "무릎을 굽혀 골반이 내려갔다(눕지 않음) %.2f" % lowest)
-	runner.check(sim.elapsed - landed_at < 1.4, "착지 뒤 1.4초 안에 끝 %.2f" % (sim.elapsed - landed_at))
+	runner.check(lowest < MAT + 0.75 and lowest > MAT + 0.4, "무릎을 굽혀 골반이 내려갔다(눕지 않음) v%d %.2f" % [v, lowest])
+	runner.check(sim.elapsed - landed_at < 1.4, "착지 뒤 1.4초 안에 끝 v%d %.2f" % [v, sim.elapsed - landed_at])
 
 
 func test_high_lies_down_briefly() -> void:
-	var sim := _sim(3.4)
+	for v in 3:
+		_high_case(v)
+
+
+func _high_case(v: int) -> void:
+	var sim := _sim(3.4, 0.0, v)
 	var lowest := 99.0
 	var landed_at := -1.0
 	for i in 60 * 6:
@@ -103,13 +123,19 @@ func test_high_lies_down_briefly() -> void:
 			lowest = minf(lowest, (sim.points().pelvis as Vector3).y)
 		if sim.done():
 			break
-	runner.check(lowest < MAT + 0.25, "뒤로 굴러 골반이 매트 가까이 %.2f" % lowest)
-	runner.check(sim.elapsed - landed_at > 1.8, "높으면 일어서기까지 더 길다 %.2f" % (sim.elapsed - landed_at))
+	runner.check(lowest < MAT + 0.25, "뒤로 굴러 골반이 매트 가까이 v%d %.2f" % [v, lowest])
+	runner.check(sim.elapsed - landed_at > 1.8, "높으면 일어서기까지 더 길다 v%d %.2f" % [v, sim.elapsed - landed_at])
 
 
 func test_landing_keeps_lengths() -> void:
-	var t := _pose(2.4)
+	for case in [[2.4, 0], [2.4, 1], [2.4, 2], [3.4, 0], [3.4, 1], [3.4, 2], [1.2, 1], [1.2, 2]]:
+		_lengths_case(case[0], case[1])
+
+
+func _lengths_case(py: float, v: int) -> void:
+	var t := _pose(py)
 	var sim := FallSim.new()
+	sim.variant = v
 	sim.start(t, Vector3(0.3, 0, 0), {}, MAT, WALL)
 	var worst := 0.0
 	for i in 60 * 4:
@@ -121,7 +147,26 @@ func test_landing_keeps_lengths() -> void:
 				worst = maxf(worst, absf(l - l0))
 		if sim.done():
 			break
-	runner.check(worst < 0.02, "착지 동작 중 뼈 길이 오차 < 2cm (%.3f)" % worst)
+	runner.check(worst < 0.02, "착지 동작 중 뼈 길이 오차 < 2cm %.1f v%d (%.3f)" % [py, v, worst])
+
+
+## 변형이 정말 다르다: 같은 높이에서 변형마다 끝나기까지 걸린 시간이나 자세가 다르다.
+func test_variants_differ() -> void:
+	for py in [1.2, 2.4, 3.4]:
+		var sig := {}
+		for v in 3:
+			var sim := _sim(py, 0.0, v)
+			runner.check(sim.picked() == v, "고른 변형 %d" % v)
+			var path := []
+			for i in 16:
+				_run(sim, 0.25)
+				path.append(sim.points().hand_L)
+			sig[v] = path
+		for pair in [[0, 1], [1, 2], [0, 2]]:
+			var far := 0.0
+			for i in 16:
+				far = maxf(far, (sig[pair[0]][i] as Vector3).distance_to(sig[pair[1]][i]))
+			runner.check(far > 0.15, "%.1f m 변형 %s 왼손 길이 다름 %.2f" % [py, pair, far])
 
 
 func test_impact_reported_once() -> void:
