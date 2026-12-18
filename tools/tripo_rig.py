@@ -1,6 +1,6 @@
 # Tripo 자동 리깅(2026-12-18 사용자 "tripo studio를 통해 리깅을 맡겨봐" → "ㄱㄱ"). 키는 환경 변수 TRIPO_API_KEY에서만 읽는다.
 # 사용: python3 tools/tripo_rig.py 출력폴더 원본작업ID [--check-only] [--spec tripo|mixamo] [--model v3.0-20260909]
-# 리그 검사는 무료, 리깅은 약 25크레딧. v3(openapi.tripo3d.com)를 먼저 쓰고 안 되면 v2(api.tripo3d.ai, animate_rig).
+# 리그 검사는 무료, 리깅은 약 25크레딧. v3(openapi.tripo3d.ai)를 먼저 쓰고 안 되면 v2(api.tripo3d.ai, animate_rig).
 import argparse, json, os, sys, time, urllib.request, urllib.error
 UA = {"User-Agent": "curl/8.7.1"}  # 파이썬 기본 값은 Cloudflare가 막음(1010)
 
@@ -32,14 +32,14 @@ def poll(get_url, key):
 
 def run(kind, src, key, a):
     """kind: check|rig. 돌려줌 (결과 데이터, 사용한 API)."""
-    v3 = "https://openapi.tripo3d.com/v3/animations/"
+    v3 = "https://openapi.tripo3d.ai/v3/animations/"
     body = {"input": src}
     if kind == "rig":
         body.update({"model": a.model, "rig_type": "biped", "spec": a.spec, "out_format": "glb"})
     r = req(v3 + ("rig-check" if kind == "check" else "rig"), key, body)
     tid = (r.get("data") or {}).get("task_id") if isinstance(r.get("data"), dict) else None
     if tid:
-        _, d = poll("https://openapi.tripo3d.com/v3/tasks/" + tid, key)
+        _, d = poll("https://openapi.tripo3d.ai/v3/tasks/" + tid, key)
         if d.get("status"):
             return d, "v3"
     print("v3 안 됨:", json.dumps(r, ensure_ascii=False)[:300], flush=True)
